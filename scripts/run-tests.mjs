@@ -10,7 +10,7 @@
  * `--exclude-e2e` 供 CI 的单元测试 job 使用：E2E 需要 Playwright 浏览器与
  * dist-studio 构建产物，由独立的 e2e job 负责。
  */
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
