@@ -47,7 +47,7 @@ jobs:
         run: pnpm run typecheck
 
       - name: 单元测试（Node）
-        run: node --test "tests/**/*.test.mjs"
+        run: node scripts/run-tests.mjs --exclude-e2e
 
       - name: 单元测试（Vitest）+ 覆盖率门槛
         run: pnpm run test:coverage
