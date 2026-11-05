@@ -41,10 +41,18 @@ function toDateInput(v) { // 'MM-DD' → 'YYYY-MM-DD'（存储格式 → date �
   if (!v) return '';
   const m = String(v).match(/^(\d{2})-(\d{2})$/);
   if (!m) return String(v);
-  const y = new Date().getFullYear();
-  const d = new Date(y, +m[1] - 1, +m[2]);
-  if (d.getMonth() !== +m[1] - 1) return y + '-02-28'; // 2/29 非闰年 → 2/28，避免 date 控件吞掉生日
-  return y + '-' + m[1] + '-' + m[2];
+  const year = new Date().getFullYear(), month = +m[1], day = +m[2];
+  /* 02-29 必须保留：非闰年回显成 02-28 会让用户编辑一次就把生日永久改掉。
+     用最近的闰年做回显载体，读回时只取月日，语义不变。 */
+  const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  if (month === 2 && day === 29 && !isLeap(year)) {
+    let ly = year;
+    for (let d = 1; d <= 8; d++) { if (isLeap(year + d)) { ly = year + d; break; } if (isLeap(year - d)) { ly = year - d; break; } }
+    return ly + '-02-29';
+  }
+  const d = new Date(year, month - 1, day);
+  if (d.getMonth() !== month - 1) return year + '-02-28';
+  return year + '-' + m[1] + '-' + m[2];
 }
 function daysUntil(birthday) { // 'MM-DD' → 距下次生日的天数
   const bd = toMMDD(birthday);
@@ -146,7 +154,14 @@ function sanitizeImport(d) {
   const mmdd = (x) => {
     const s = str(x, 10);
     const m = s.match(/^(?:\d{4}-)?(\d{2})-(\d{2})$/);
-    return m ? m[1] + '-' + m[2] : '';
+    if (!m) return '';
+    /* 只做正则会把 13-45、02-30 当成合法生日，之后 daysUntil 用 Date 溢出
+       折算成别的日子，于是一个虚构的生日开始每天提醒用户。 */
+    const month = Number(m[1]), day = Number(m[2]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return '';
+    const probe = new Date(2000, month - 1, day);
+    if (probe.getMonth() !== month - 1 || probe.getDate() !== day) return '';
+    return m[1] + '-' + m[2];
   };
   /* 事件人情值：缺省取类型基准；负向事件（dHeat<0）强制为负，
      防止旧数据里「冲突」被存成 +7 后反向升温。 */
@@ -156,13 +171,14 @@ function sanitizeImport(d) {
     if (t.dHeat < 0 && n > 0) n = -n;
     return n;
   };
-  /* 金额方向：旧数据没有 dir 字段，按事件类型推断；金额为 0 时统一 none。 */
+  /* 金额方向：礼金按类型可推断；money 不猜（缺省保持 none）。
+     以前 money 一律判 'in'：既把旧数据的 dir:'none' 改写成「借入」导致永久写保护，
+     又把「借出」算成「我欠对方」，金额直接算反。 */
   const fixDir = (type, dir, amount) => {
     if (!(amount > 0)) return 'none';
     if (dir === 'in' || dir === 'out') return dir;
     if (type === 'gift_get') return 'in';
     if (type === 'gift_give') return 'out';
-    if (type === 'money') return 'in';
     return 'none';
   };
 
@@ -241,11 +257,15 @@ function sanitizeImport(d) {
     schemaMismatch: (typeof d.schema === 'number' && d.schema !== SCHEMA_VERSION)
   };
 }
+/* 旧版写入过、当前模型不再保留的字段：清洗时丢弃是正确行为，
+   不能让它们触发写保护（否则用户数据能看、改不动、重启依旧）。 */
+const LEGACY_DROPPED_FIELDS = ['updatedAt', 'lastContact', 'avatar', 'pinned', 'group', 'source', 'importedAt'];
 function preservesStoredValue(raw, clean, path, dates) {
   if (Array.isArray(raw)) return Array.isArray(clean) && raw.length === clean.length && raw.every((v, i) => preservesStoredValue(v, clean[i], path.concat(i), dates));
   if (raw && typeof raw === 'object') {
     return clean && typeof clean === 'object' && !Array.isArray(clean) && Object.keys(raw).every(k =>
-      Object.prototype.hasOwnProperty.call(clean, k) && preservesStoredValue(raw[k], clean[k], path.concat(k), dates));
+      LEGACY_DROPPED_FIELDS.includes(k) ||
+      (Object.prototype.hasOwnProperty.call(clean, k) && preservesStoredValue(raw[k], clean[k], path.concat(k), dates)));
   }
   if (path.length === 3 && path[0] === 'persons' && (path[2] === 'birthday' || path[2] === 'anniversary') && typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
     const date = new Date(raw + 'T00:00:00Z');
@@ -300,12 +320,50 @@ const store = {
   save() {
     if (this.locked) { this.lock(); return false; }
     try {
-      localStorage.setItem(DB_KEY, JSON.stringify({
+      /* 写盘前用读盘同一套规则规范化，保证「写出去的就是下次能原样读回的」。
+         不做这一步时，任何非规范值（金额配 dir:none、标签超 10 个、note 超长、
+         全日期生日、冲突正权重）都会在下一次 load 时被清洗，进而被判成数据丢失、
+         进入永久写保护——用户表现为「昨天能用今天改不动」。
+         规范化不得改变条目数量：数量变了说明真丢数据，宁可拒写。 */
+      const body = {
         schema: SCHEMA_VERSION,
         persons: state.persons, events: state.events,
         reminders: state.reminders, progress: state.progress,
         streak: state.streak, settings: state.settings
+      };
+      const normalized = sanitizeImport(body);
+      if (normalized.persons.length !== state.persons.length ||
+          normalized.events.length !== state.events.length ||
+          normalized.reminders.length !== state.reminders.length) {
+        return false;
+      }
+      /* 金额被 clamp、关键文本被截断属于「看到的和存下的不一致」，
+         条目数不变也要拒写，避免静默改数后还提示成功。 */
+      for (let i = 0; i < state.events.length; i++) {
+        const b = state.events[i], a = normalized.events[i];
+        if (!a) return false;
+        if ((Number(b.amount) || 0) !== (Number(a.amount) || 0)) return false;
+        if (String(b.title || '').length > 80 || String(b.note || '').length > 500) return false;
+      }
+      for (let i = 0; i < state.persons.length; i++) {
+        const b = state.persons[i], a = normalized.persons[i];
+        if (!a) return false;
+        if (String(b.name || '').length > 60 || String(b.note || '').length > 500) return false;
+        if (Array.isArray(b.tags) && b.tags.length > 10) return false;
+      }
+      localStorage.setItem(DB_KEY, JSON.stringify({
+        schema: SCHEMA_VERSION,
+        persons: normalized.persons, events: normalized.events,
+        reminders: normalized.reminders, progress: normalized.progress,
+        streak: normalized.streak, settings: normalized.settings
       }));
+      // 内存与磁盘保持一致，避免后续运算基于旧的规范化前数据。
+      state.persons = normalized.persons;
+      state.events = normalized.events;
+      state.reminders = normalized.reminders;
+      state.progress = normalized.progress;
+      state.streak = normalized.streak;
+      state.settings = normalized.settings;
       return true;
     } catch (e) { toast('保存失败：本地存储空间不足'); return false; }
   },
@@ -357,6 +415,22 @@ const store = {
       catch (e) { toast('导入失败：不是合法的 JSON 文件'); return; }
       if (!d || typeof d !== 'object' || !Array.isArray(d.persons)) { toast('导入失败：文件格式不对（缺少 persons）'); return; }
       const clean = sanitizeImport(d);
+      /* 空导入必须拒绝：清洗会丢掉没有名字的联系人，一份全是无效联系人的备份
+         清洗后就是 0 条——照单全收等于用空数据静默覆盖现有账本。 */
+      if (clean.persons.length === 0) {
+        toast('导入失败：没有可用的联系人，已保留现有数据');
+        return;
+      }
+      /* 备份恢复是最后的兜底：金额被 clamp 等于把备份改坏，必须拒绝。 */
+      const rawEvts = Array.isArray(d.events) ? d.events : [];
+      for (let i = 0; i < rawEvts.length; i++) {
+        const rawAmt = Number(rawEvts[i] && rawEvts[i].amount) || 0;
+        const clAmt = Number(clean.events[i] && clean.events[i].amount) || 0;
+        if (rawAmt > 0 && rawAmt !== clAmt) {
+          toast('导入失败：第 ' + (i + 1) + ' 条金额超出上限，已保留现有数据');
+          return;
+        }
+      }
       const apply = () => store.applyImport(clean);
       if (state.persons.length) {
         confirmModal('导入会覆盖当前所有数据（建议先导出备份）。确定继续吗？', apply, true);
@@ -428,17 +502,27 @@ function computePerson(p) {
   const now = Date.now();
   let heat = 50, trust = 40, intim = 35, debt = 0, lastTs = null;
   for (const ev of evs) {
+    /* 未来时间戳必须挡掉：days 为负时 ratio > 1，一笔明年的饭局就能把指标推到上限。 */
+    if (ev.time > now) continue;
     const days = (now - ev.time) / DAY;
     const ratio = Math.pow(0.5, days / 90);           // 90 天半衰期
     const t = EVENT_TYPES[ev.type] || EVENT_TYPES.other;
     /* 归一化到类型基准：必须保留 dHeat 的符号，否则 conflict（dHeat<0）会导致
        热度/信任/亲密反向增长（记一次冲突反而升温）。无基准或权重非法时按 1 倍计。 */
     const denom = Number.isFinite(t.dHeat) && t.dHeat !== 0 ? t.dHeat : 1;
-    const w = Number.isFinite(ev.weight) ? ev.weight / denom : 1;
+    let w = Number.isFinite(ev.weight) ? ev.weight / denom : 1;
+    /* 冲突类型 dHeat 为负，若 weight 也为负会负负得正，统一取绝对值。 */
+    if (t.dHeat < 0) w = Math.abs(w);
     heat += t.dHeat * ratio * w;
     trust += t.dTrust * ratio * w;
     intim += t.dIntimacy * ratio * w;
-    debt += t.dDebt * ratio * w;
+    /* 金钱往来按方向定人情债：借入才是欠人情，借出不欠，无方向不计。 */
+    if (ev.type === 'money') {
+      if (ev.dir === 'in') debt += 4 * ratio * w;
+      else if (ev.dir === 'out') debt -= 2 * ratio * w;
+    } else {
+      debt += t.dDebt * ratio * w;
+    }
     if (!lastTs || ev.time > lastTs) lastTs = ev.time;
   }
   const lastDays = lastTs ? Math.max(0, Math.floor((now - lastTs) / DAY)) : null;
@@ -461,7 +545,7 @@ function overallMetrics() {
   const pms = state.persons.map(p => computedFor(p.id));
   const scale = clamp(n * 12, 5, 100);
   const heatAvg = avg(pms.map(p => p.heat));
-  const n30 = state.events.filter(e => now - e.time < 30 * DAY).length;
+  const n30 = state.events.filter(e => e.time <= now && now - e.time < 30 * DAY).length;
   const freq = Math.round(100 * (1 - Math.exp(-n30 / 6))); // 软饱和：每笔都有增量，不封死
   const credit = clamp(100 - avg(pms.map(p => p.debt)), 0, 100);
   const wisdom = getWisdom();
@@ -561,7 +645,7 @@ function relationRead(p) {
 }
 
 /* ---------------- 3.5 人情账本 · 随礼参谋 · 关系体检 · 行动引擎 ---------------- */
-const OCCASIONS = ['日常', '生日', '婚礼', '满月', '乔迁', '探病', '节日', '还礼', '其他'];
+const OCCASIONS = ['日常', '生日', '婚礼', '满月', '乔迁', '探病', '节日', '还礼', '白事', '寿宴', '升学', '开业', '其他'];
 const GIFT_TIERS = {
   simple: { label: '从简', mult: 0.7 },
   standard: { label: '得体', mult: 1 },
@@ -570,16 +654,18 @@ const GIFT_TIERS = {
 const CITY_TIERS = { '三线': 0.8, '二线': 1, '一线': 1.25 };
 /* 各身份 × 场合的「得体档」参考中位数（元）。不是标准答案，只是参谋的起点。 */
 const GIFT_BASE = {
-  领导: { 生日: 500, 婚礼: 1000, 满月: 800, 乔迁: 500, 探病: 500, 节日: 500, 还礼: 500, 日常: 300, 其他: 500 },
-  同事: { 生日: 200, 婚礼: 500, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 其他: 200 },
-  客户: { 生日: 300, 婚礼: 800, 满月: 600, 乔迁: 500, 探病: 500, 节日: 500, 还礼: 500, 日常: 300, 其他: 300 },
-  朋友: { 生日: 200, 婚礼: 600, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 其他: 200 },
-  家人: { 生日: 500, 婚礼: 1600, 满月: 1000, 乔迁: 800, 探病: 800, 节日: 500, 还礼: 500, 日常: 300, 其他: 500 },
-  长辈: { 生日: 500, 婚礼: 1200, 满月: 1000, 乔迁: 500, 探病: 600, 节日: 500, 还礼: 500, 日常: 300, 其他: 500 },
-  同学: { 生日: 200, 婚礼: 600, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 其他: 200 },
-  邻居: { 生日: 200, 婚礼: 500, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 其他: 200 },
-  其他: { 生日: 200, 婚礼: 500, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 其他: 200 }
+  领导: { 生日: 500, 婚礼: 1000, 满月: 800, 乔迁: 500, 探病: 500, 节日: 500, 还礼: 500, 日常: 300, 白事: 500, 寿宴: 800, 升学: 500, 开业: 500, 其他: 500 },
+  同事: { 生日: 200, 婚礼: 500, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 白事: 300, 寿宴: 300, 升学: 200, 开业: 200, 其他: 200 },
+  客户: { 生日: 300, 婚礼: 800, 满月: 600, 乔迁: 500, 探病: 500, 节日: 500, 还礼: 500, 日常: 300, 白事: 500, 寿宴: 600, 升学: 300, 开业: 500, 其他: 300 },
+  朋友: { 生日: 200, 婚礼: 600, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 白事: 300, 寿宴: 300, 升学: 200, 开业: 300, 其他: 200 },
+  家人: { 生日: 500, 婚礼: 1600, 满月: 1000, 乔迁: 800, 探病: 800, 节日: 500, 还礼: 500, 日常: 300, 白事: 800, 寿宴: 1000, 升学: 500, 开业: 800, 其他: 500 },
+  长辈: { 生日: 500, 婚礼: 1200, 满月: 1000, 乔迁: 500, 探病: 600, 节日: 500, 还礼: 500, 日常: 300, 白事: 600, 寿宴: 800, 升学: 500, 开业: 500, 其他: 500 },
+  同学: { 生日: 200, 婚礼: 600, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 白事: 300, 寿宴: 300, 升学: 200, 开业: 200, 其他: 200 },
+  邻居: { 生日: 200, 婚礼: 500, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 白事: 300, 寿宴: 300, 升学: 200, 开业: 200, 其他: 200 },
+  其他: { 生日: 200, 婚礼: 500, 满月: 500, 乔迁: 300, 探病: 300, 节日: 200, 还礼: 300, 日常: 200, 白事: 300, 寿宴: 300, 升学: 200, 开业: 200, 其他: 200 }
 };
+/* 白事帛金只取单数档，不用喜事吉数。 */
+const CONDOLENCE_AMOUNTS = [101, 201, 301, 501, 701, 1001, 1201, 1501, 2001, 3001];
 const LEDGER_STATUS = {
   owe: { label: '我欠对方', cls: 'amber' },
   due: { label: '对方欠我', cls: 'blue' },
@@ -596,11 +682,13 @@ function eventDir(e) {
 }
 
 /* 单人账本：收到 - 送出 = 净额。正数代表「我欠对方」，负数代表「对方欠我」。 */
-function personLedger(personId) {
+function personLedger(personId, now) {
+  const tNow = typeof now === 'number' ? now : Date.now();
   let given = 0, received = 0, givenCount = 0, receivedCount = 0;
   let lastAmount = 0, lastDir = 'none', lastTime = 0;
   for (const e of state.events) {
     if (e.personId !== personId) continue;
+    if (e.time > tNow) continue;   // 未来事件还没发生，不计入账本
     const amt = Number(e.amount) || 0;
     if (amt <= 0) continue;
     const dir = eventDir(e);
@@ -662,13 +750,33 @@ function ledgerInsights() {
 }
 
 /* 结清预填：把账本净额变成一笔可保存的还款/回礼记录。 */
+/* 按「钱的性质」拆账：借款本金 vs 礼金，唯一口径，供 settle/gift/actions 共用。 */
+function balanceByKind(personId, now) {
+  const tNow = typeof now === 'number' ? now : Date.now();
+  let loan = 0, gift = 0;
+  for (const e of state.events) {
+    if (e.personId !== personId) continue;
+    if (e.time > tNow) continue;
+    const amt = Number(e.amount) || 0;
+    if (amt <= 0) continue;
+    const dir = eventDir(e);
+    if (dir === 'none') continue;
+    const sign = dir === 'in' ? amt : -amt;
+    if (e.type === 'money') loan += sign;
+    else if (e.type === 'gift_get' || e.type === 'gift_give') gift += sign;
+  }
+  return { loan, gift };
+}
+
 function settlePrefill(personId, kind) {
   const p = state.persons.find(x => x.id === personId);
   if (!p) return null;
-  const l = personLedger(personId);
-  if (!l.net) return null;
-  const owe = l.net > 0;
-  const amount = Math.abs(l.net);
+  /* 借款与礼金分开结，且只统计对应类型的事件（餐饮/帮忙不算钱债）。 */
+  const bal = balanceByKind(personId);
+  const target = kind === 'loan' ? bal.loan : bal.gift;
+  if (!target) return null;
+  const owe = target > 0;
+  const amount = Math.abs(target);
   const isLoan = kind === 'loan';
   return {
     personId,
@@ -677,17 +785,87 @@ function settlePrefill(personId, kind) {
     amount,
     occasion: isLoan ? '其他' : '还礼',
     title: isLoan ? (owe ? '还款' : '收回借款') : (owe ? '回礼' : '收到回礼'),
-    net: l.net,
+    net: target,
     owe
   };
 }
 
 /* 把一个金额修成常见的礼金数字，避免「¥873」这种不自然的数。 */
 const NICE_AMOUNTS = [0, 50, 100, 200, 300, 500, 600, 800, 1000, 1200, 1500, 1600, 2000, 3000, 5000, 8000, 10000];
+
+/* 送礼忌讳：第一道门槛不是「送多贵」，而是「别送错」。
+   只收全国通行、争议最小的几条；地域差异交给用户自己补。 */
+const GIFT_TABOO_RULES = [
+  { words: ['座钟', '挂钟', '台钟', '闹钟', '送钟'], exempt: ['钟爱'], reason: '「送钟」谐音「送终」，是最广为人知的忌讳，尤其不能送长辈' },
+  { words: ['雨伞', '阳伞', '折叠伞', '一把伞'], exempt: ['伞架', '伞柄'], reason: '「伞」谐音「散」，寓意分散，不适合作为礼物' },
+  { words: ['雪梨', '鸭梨', '香梨', '梨子', '一箱梨'], exempt: ['凤梨', '梨膏', '梨糖'], reason: '「梨」谐音「离」，探病与团圆场合都尽量避开' },
+  { words: ['运动鞋', '皮鞋', '球鞋', '一双鞋'], exempt: ['鞋拔', '鞋架', '鞋柜'], reason: '「鞋」谐音「邪」，也有「走掉」之意，送伴侣或长辈要谨慎' },
+  { words: ['白菊', '菊花束', '菊花篮'], exempt: ['菊花茶', '菊普'], reason: '白菊多用于祭奠，喜庆与探病场合不宜' },
+  { words: ['白蜡烛', '蜡烛台'], reason: '白蜡烛属祭奠用品，不可作日常礼物' },
+  { words: ['菜刀', '剪刀', '刀具', '一把刀'], reason: '刀剪有「一刀两断」之意，容易让人多想' }
+];
+function checkGiftTaboo(giftName, occasion) {
+  if (occasion === '白事') return [];
+  const name = String(giftName || '');
+  if (!name) return [];
+  const out = [];
+  for (const rule of GIFT_TABOO_RULES) {
+    if (rule.exempt && rule.exempt.some(w => name.includes(w))) continue;
+    const hit = rule.words.find(w => name.includes(w));
+    if (hit) out.push({ keyword: hit, reason: rule.reason });
+  }
+  return out;
+}
+/* 礼俗：红白事的「不能做什么」。金额错了是失礼，忌讳踩了是结仇。 */
+function etiquetteTips(occasion, identity) {
+  const risky = ['领导', '客户'].includes(identity || '');
+  const isFuneral = occasion === '白事';
+  const isJoy = ['婚礼', '满月', '乔迁', '寿宴', '升学', '开业', '生日', '节日'].includes(occasion);
+  const isSick = occasion === '探病';
+  const out = [];
+  if (isFuneral) {
+    out.push({ severity: 'high', text: '白事不穿红、不戴喜色首饰；帛金用素色信封，别用红封。' });
+    out.push({ severity: 'high', text: '忌说「恭喜」「好日子」，忌在灵前寒暄太久；「节哀」二字足够。' });
+    out.push({ severity: 'normal', text: '帛金多取单数（如 301、501），各地有差异；喜事双数不要套用。' });
+    out.push({ severity: 'normal', text: '吊唁宜早不宜迟，错过出殡几乎无法补；到场比随礼更重要。' });
+  }
+  if (isSick) {
+    out.push({ severity: 'high', text: '探病忌送梨（谐音「离」）、白菊、钟表；也避开病人忌口的东西。' });
+    out.push({ severity: 'normal', text: '避开手术当天与午休时段，探视宜短；多问「需要我做什么」。' });
+    out.push({ severity: 'normal', text: '探病以实物慰问（水果、营养品）为主；若关系很近或对方确有经济压力，再考虑现金。' });
+  }
+  if (isJoy) {
+    out.push({ severity: 'normal', text: '喜事礼金偏好双数与 6/8/9，忌 4；具体吉数按当地习惯。' });
+  }
+  if (isJoy || occasion === '生日') {
+    out.push({ severity: 'high', text: '不送钟（「送终」）、不送伞（「散」）、不送鞋（「邪」）；长辈尤其忌讳。' });
+  }
+  if (occasion === '寿宴') {
+    out.push({ severity: 'normal', text: '寿礼忌钟表、鞋、伞；寿桃/寿面/茶叶更稳妥，部分地区讲「过九不过十」。' });
+  }
+  if (risky) {
+    out.push({ severity: 'high', text: '给领导、公职或采购岗送现金/购物卡，在多数单位属违规；以集体名义或实物更稳妥。' });
+  }
+  return out;
+}
+
+function giftAvoidTips(occasion) {
+  if (occasion === '白事') return ['帛金用素色信封、不包红封；不送双数', '不送喜庆花篮与彩头礼品'];
+  if (occasion === '探病') return ['忌送梨（离）、白菊、钟表；避免送需要病人忌口的东西'];
+  if (occasion === '寿宴' || occasion === '生日') return ['忌送钟表、鞋、伞；可选寿桃、寿面、茶叶或实用保健品'];
+  return ['通用忌讳：不送钟、伞、梨、鞋、白菊、刀具；喜事不送单数（白事除外）'];
+}
 function niceAmount(n) {
   n = Math.max(0, Number(n) || 0);
   if (n > 10000) return Math.round(n / 1000) * 1000;
   return NICE_AMOUNTS.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a, 0);
+}
+
+/* 白事取整：只向上取到单数档，绝不把帛金凑成 800 这类喜宴数字。 */
+function condolenceAmount(n) {
+  const v = Number.isFinite(Number(n)) ? Math.max(0, Number(n)) : 0;
+  const up = CONDOLENCE_AMOUNTS.find(a => a >= v);
+  return up !== undefined ? up : Math.ceil(v / 100) * 100 + 1;
 }
 
 /* 随礼参谋：关系 × 场合 × 档位 × 城市系数，再叠加历史往来锚点。 */
@@ -696,40 +874,71 @@ function giftAdvice(personId, occasion, opts) {
   const p = state.persons.find(x => x.id === personId) || null;
   const identity = (p && p.identity) || '其他';
   const occ = OCCASIONS.includes(occasion) ? occasion : '其他';
+  const isFuneral = occ === '白事';
   const table = GIFT_BASE[identity] || GIFT_BASE['其他'];
   const base = table[occ] || table['其他'];
   const st = state.settings || {};
   const tier = GIFT_TIERS[opts.tier] || GIFT_TIERS[st.giftTier] || GIFT_TIERS.standard;
   const cityName = CITY_TIERS[opts.city] ? opts.city : (CITY_TIERS[st.cityTier] ? st.cityTier : '二线');
   const city = CITY_TIERS[cityName];
-  let mid = base * tier.mult * city;
+  /* uplift 单独记录「因净欠上浮」系数，最后参与三档计算。
+     直接改 mid 会被后面的重算覆盖，造成「文案写上浮、金额没变」。 */
+  let uplift = 1;
+  const mid = base * tier.mult * city;
   const reasons = [
     `关系「${identity}」× 场合「${occ}」的基准参考约 ${fmtMoney(base)}（未乘档位/城市系数）`,
     `档位「${tier.label}」× 城市「${cityName}」系数 ${city}`
   ];
   const l = personLedger(personId);
-  const sameOcc = state.events
-    .filter(e => e.personId === personId && Number(e.amount) > 0 && eventDir(e) === 'in' && e.occasion === occ)
+  const bal = balanceByKind(personId);
+  /* 锚点只看礼金类事件：把借款算进来会把「还礼」中位推到借款金额。 */
+  const giftInEvents = state.events
+    .filter(e => e.personId === personId && (e.type === 'gift_get' || e.type === 'gift_give') && eventDir(e) === 'in' && e.time <= Date.now());
+  const sameOcc = giftInEvents
+    .filter(e => e.occasion === occ)
     .reduce((mx, e) => Math.max(mx, Number(e.amount)), 0);
-  const maxReceived = state.events
-    .filter(e => e.personId === personId && Number(e.amount) > 0 && eventDir(e) === 'in')
-    .reduce((mx, e) => Math.max(mx, Number(e.amount)), 0);
+  const maxReceived = giftInEvents.reduce((mx, e) => Math.max(mx, Number(e.amount)), 0);
+  let floor = 0;
   if (sameOcc > 0) {
-    mid = Math.max(mid, sameOcc);
+    floor = sameOcc;
     reasons.push(`对方在「${occ}」给过你 ${fmtMoney(sameOcc)}，还礼不低于此数才不失礼`);
   } else if (occ === '还礼' && maxReceived > 0) {
-    mid = Math.max(mid, maxReceived);
-    reasons.push(`对方累计给过你 ${fmtMoney(maxReceived)}，还礼建议不低于此数`);
-  } else if (l.net >= 300) {
-    mid *= 1.1;
-    reasons.push(`账本上你净欠对方 ${fmtMoney(l.net)}，建议适度上浮 10%`);
+    floor = maxReceived;
+    reasons.push(`对方给过你的最大单笔是 ${fmtMoney(maxReceived)}，还礼建议不低于此数`);
+  } else if (bal.gift >= 300) {
+    uplift = 1.1;
+    reasons.push(`人情账上你净欠对方 ${fmtMoney(bal.gift)}，建议适度上浮 10%`);
   }
   if (p && p.likes) reasons.push(`对方喜欢：${p.likes}，可优先按喜好挑礼物`);
   if (p && p.taboos) reasons.push(`需要避开：${p.taboos}`);
-  const midA = niceAmount(mid);
-  const low = niceAmount(midA * 0.7);
-  const high = niceAmount(midA * 1.3);
-  reasons.push(`综合后中位约 ${fmtMoney(mid)}，按常见礼金数字取整为 ${fmtMoney(midA)}`);
+  /* 红白事不可对冲：收过对方帛金的人，在对方喜事上要按喜事行情单独随。 */
+  const funeralIn = state.events
+    .filter(e => e.personId === personId && eventDir(e) === 'in' && e.occasion === '白事')
+    .reduce((a, e) => a + (Number(e.amount) || 0), 0);
+  const isJoyOcc = ['婚礼', '满月', '乔迁', '寿宴', '升学', '开业', '生日', '节日'].includes(occ);
+  if (funeralIn > 0 && isJoyOcc) {
+    reasons.push(`你收过对方的白事帛金 ${fmtMoney(funeralIn)}；白事与喜事不能等额对冲，本场请按喜事行情单独随礼`);
+  }
+  /* 三档构造：见 core ledger.ts 的同一实现说明。
+     ① low<mid<high ② mid/high 不低于锚点（向上取整）③ 白事全单数 ④ 从简可低于锚点 */
+  const toLegal = (v) => (isFuneral ? condolenceAmount(v) : niceAmount(v));
+  const ceilLegal = (v) => {
+    if (isFuneral) return condolenceAmount(v);
+    if (v <= 0) return 0;
+    const hit = NICE_AMOUNTS.find(a => a >= v);
+    return hit !== undefined ? hit : Math.ceil(v / 1000) * 1000;
+  };
+  const stepOf = (v) => (isFuneral ? 100 : Math.max(100, Math.round(v * 0.2 / 100) * 100));
+  const floorLegal = floor > 0 ? ceilLegal(floor) : 0;
+  const midA = ceilLegal(Math.max(base * tier.mult * city * uplift, floorLegal));
+  let low = toLegal(base * GIFT_TIERS.simple.mult * city * uplift);
+  let high = toLegal(base * GIFT_TIERS.generous.mult * city * uplift);
+  if (low >= midA) low = toLegal(Math.max(isFuneral ? 101 : 0, midA - stepOf(midA)));
+  if (high <= midA) high = ceilLegal(midA + stepOf(midA));
+  if (low >= midA) low = isFuneral ? 101 : 0;
+  if (high <= midA) high = ceilLegal(midA + 1000);
+  reasons.push(`综合后中位约 ${fmtMoney(mid)}，按${isFuneral ? '白事单数' : '常见礼金'}规则取整为 ${fmtMoney(midA)}`);
+  if (isFuneral) reasons.push('白事礼金按当地习惯多为单数，且忌用喜事吉数；具体数额请以本地风俗为准');
   return {
     low, mid: midA, high, identity, occasion: occ, tier: tier.label, city: cityName,
     ledger: l, reasons,
@@ -742,10 +951,12 @@ function personHealth(p) {
   const m = computedFor(p.id);
   const l = personLedger(p.id);
   const evs = state.events.filter(e => e.personId === p.id);
-  const conflicts = evs.filter(e => e.type === 'conflict' && Date.now() - e.time < 365 * DAY).length;
+  const conflicts = evs.filter(e => e.type === 'conflict' && e.time <= Date.now() && Date.now() - e.time < 365 * DAY).length;
   const reciprocity = l.net === 0 ? 100 : clamp(100 - Math.abs(l.net) / 30, 20, 95);
+  /* 人情债必须进评分，否则「欠得越多分越高」，与 tips 自相矛盾。 */
+  const debtPenalty = clamp(m.debt, 0, 100) * 0.18;
   const score = clamp(Math.round(
-    0.28 * m.heat + 0.22 * m.trust + 0.20 * m.intimacy + 0.15 * m.activity + 0.15 * reciprocity - conflicts * 6
+    0.28 * m.heat + 0.22 * m.trust + 0.20 * m.intimacy + 0.15 * m.activity + 0.15 * reciprocity - conflicts * 6 - debtPenalty
   ), 0, 100);
   let level = '需要经营', cls = 'red';
   if (score >= 80) { level = '关系稳固'; cls = 'teal'; }
@@ -777,7 +988,6 @@ function buildActions(limit) {
   const now = Date.now();
   for (const p of state.persons) {
     const m = computedFor(p.id);
-    const l = personLedger(p.id);
     if (p.birthday) {
       const d = daysUntil(p.birthday);
       if (d >= 0 && d <= 7) push({
@@ -805,20 +1015,44 @@ function buildActions(limit) {
       primary: { label: '怎么回礼', act: 'giftModal', arg: p.id },
       secondary: { label: '记一笔', act: 'eventQuick', arg: p.id }
     });
-    if (l.net >= 300) push({
-      key: 'money-owe:' + p.id, personId: p.id, tone: 'amber', icon: 'money', prio: 78,
-      title: `你在账本上净欠 ${p.name} ${fmtMoney(l.net)}`,
-      reason: '钱和礼都要有来有往。先确认是礼金还是借款，再决定回礼还是还款。',
-      primary: { label: '还礼参谋', act: 'giftModal', arg: p.id },
-      secondary: { label: '去记录', act: 'eventQuick', arg: p.id }
+    /* 礼金与借款分开判断，统一走 balanceByKind 口径。
+       以前 giftBal 忽略 dir，一笔 gift_get/dir:out 会被算成「对方给了你」。 */
+    const bal = balanceByKind(p.id);
+    if (bal.loan >= 300) push({
+      key: 'loan-owe:' + p.id, personId: p.id, tone: 'amber', icon: 'money', prio: 88,
+      title: `你向 ${p.name} 借了 ${fmtMoney(bal.loan)}`,
+      reason: '借款要还本金，和随礼不是一回事。约个明确时间还上，比拖着更体面。',
+      primary: { label: '还款话术', act: 'scriptModal', arg: 'repay_loan|' + p.id },
+      secondary: { label: '记一笔还款', act: 'eventQuick', arg: p.id }
     });
-    else if (l.net <= -300) push({
-      key: 'money-due:' + p.id, personId: p.id, tone: 'blue', icon: 'money', prio: 46,
-      title: `${p.name} 还欠你 ${fmtMoney(-l.net)}`,
-      reason: '如果是借款，找个轻松的由头提一句；如果是礼金，等合适场合自然回礼即可。',
+    else if (bal.loan <= -300) push({
+      key: 'loan-due:' + p.id, personId: p.id, tone: 'blue', icon: 'money', prio: 84,
+      title: `${p.name} 还欠你 ${fmtMoney(-bal.loan)} 借款`,
+      reason: '借款按约定时间收回；没有约定就说清自己的用钱安排，别用催礼的语气。',
       primary: { label: '催还话术', act: 'scriptModal', arg: 'collect_debt|' + p.id },
       secondary: { label: '去记录', act: 'eventQuick', arg: p.id }
     });
+    if (bal.gift >= 300) push({
+      key: 'gift-owe:' + p.id, personId: p.id, tone: 'amber', icon: 'gift', prio: 78,
+      title: `人情账上你还欠 ${p.name} ${fmtMoney(bal.gift)}`,
+      reason: '礼金讲究有来有往。等对方下次办事时还上，或以实物、请饭的方式答谢。',
+      primary: { label: '还礼参谋', act: 'giftModal', arg: p.id },
+      secondary: { label: '记一笔', act: 'eventQuick', arg: p.id }
+    });
+    /* 优先级低于借款（88/84）：借款有明确到期语义，不该被寒暄类动作压掉。 */
+    const recentGift = state.events
+      .filter(e => e.personId === p.id && e.type === 'gift_get' && eventDir(e) === 'in' && Number(e.amount) > 0 && e.time <= now && now - e.time <= 7 * DAY)
+      .sort((a, b) => b.time - a.time)[0];
+    if (recentGift) {
+      const giftAge = Math.floor((now - recentGift.time) / DAY);
+      push({
+        key: 'gift-thanks:' + p.id, personId: p.id, tone: 'teal', icon: 'gift', prio: 82,
+        title: `为 ${p.name} 的礼回个话`,
+        reason: `「${recentGift.title || '对方的心意'}」${giftAge === 0 ? '是今天' : giftAge + ' 天前'}收到的。先说声谢谢，再把这份人情记下来，日后好还。`,
+        primary: { label: '道谢话术', act: 'scriptModal', arg: 'thanks|' + p.id },
+        secondary: { label: '记一笔', act: 'eventQuick', arg: p.id }
+      });
+    }
     if (m.lastDays !== null && m.lastDays >= 60) push({
       key: 'stale:' + p.id, personId: p.id, tone: 'red', icon: 'stale', prio: 72,
       title: `和 ${p.name} 已 ${m.lastDays} 天没往来`,
@@ -1047,6 +1281,49 @@ const SCENARIOS = [
       { t: '追着说「老板再发一个」', s: 30, r: '没分寸，一次就败好感。' }
     ],
     tip: '红包礼仪：领了要表态；手气最佳时「收了再散」是最高段位——热闹了群，还了情，谁也不欠。'
+  },
+  {
+    id: 'funeral', diff: '高手', tag: '红白事', title: '同事的父亲过世，你去不去？随多少？',
+    scene: '关系不错的同事老陈，父亲昨晚过世。办公室几个人在商量要不要去、随多少。',
+    choices: [
+      { t: '当没听说，等他回来再说', s: 20, r: '白事最讲「到场」，错过吊唁几乎无法补。事后一句「节哀」也显得敷衍。' },
+      { t: '当天就去，随一份帛金（单数，如 301），到场帮忙跑腿，不多说话', s: 92, r: '白事重在场与出力，金额取单数、素色信封，到场比说辞更重要。' },
+      { t: '随 800，跟婚礼一个标准，显得重视', s: 40, r: '白事忌用喜事吉数与双数，800 这种数字在灵前很不合时宜。' },
+      { t: '微信转 500，附一句「恭喜发财」系误发', s: 5, r: '既没有到场，又用错语境，比不去更伤人。' }
+    ],
+    tip: '白事三原则：到场优先、金额取单数、少说多做。它和喜事不是一套礼数，不能套用婚礼标准。'
+  },
+  {
+    id: 'condolence_words', diff: '进阶', tag: '红白事', title: '去吊唁，家属哭着说「他走得太突然」',
+    scene: '你到灵前上香，家属红着眼睛说：「他走得太突然了，一句话都没留下。」',
+    choices: [
+      { t: '「别难过了，人死不能复生，想开点」', s: 25, r: '「想开点」是最常见的无效安慰，等于否定对方的悲伤。' },
+      { t: '「您节哀，有什么要办的我帮着跑」', s: 90, r: '承认悲伤、给出具体帮助，是吊唁场合最稳妥的回应。' },
+      { t: '「他生前还跟我说过您的好」', s: 75, r: '追忆逝者是好方向，但要看家属状态，不宜展开太长。' },
+      { t: '沉默点头，转去帮忙搬东西', s: 70, r: '不说话直接做事，在这种场合往往比说话得体。' }
+    ],
+    tip: '吊唁话术只做两件事：承认对方的失去，给一个具体可执行的帮助。最忌「想开点」「别哭了」。'
+  },
+  {
+    id: 'school_banquet', diff: '进阶', tag: '礼尚往来', title: '孩子考上大学，同事办了升学宴',
+    scene: '同部门的李姐孩子考上重点大学，在群里发了升学宴邀请，附了酒店地址。',
+    choices: [
+      { t: '不去也不随，反正只是同事', s: 25, r: '升学宴是明确的人情邀约，同事圈子里缺席会被记住。' },
+      { t: '按同事行情随 200-300，人到场说句「孩子争气」', s: 90, r: '升学宴量级低于婚礼，按同辈关系随礼即可，重点在到场祝贺。' },
+      { t: '按婚礼标准随 600', s: 55, r: '超出行情会让对方有压力，也可能抬高下次的期待。' },
+      { t: '只发微信红包，不写备注', s: 45, r: '红包不留名，对方事后对不上人，人情等于白送。' }
+    ],
+    tip: '升学宴属「轻喜事」，礼金量级低于婚礼；到场+一句真诚的夸奖，比加钱更得体。'
+  },
+  {
+    id: 'funeral_money_return', diff: '高手', tag: '红白事', title: '收过对方白事的帛金，对方家又办喜事',
+    scene: '三年前你父亲过世，邻居张叔随了 501 元帛金。下月张叔儿子结婚。',
+    choices: [
+      { t: '按当年 501 元回，一分不多', s: 45, r: '白事与喜事不能等额对冲，且 501 是单数，用婚礼上不合礼数。' },
+      { t: '按婚礼行情随 600-800，双数，正常到场', s: 92, r: '红白事各自按本场合规矩办：当年帛金是情分，如今婚礼按喜事行情还。' },
+      { t: '干脆不去，当年那 501 就算两清', s: 20, r: '把白事帛金当债务对冲，在人情上是最伤人的算法。' }
+    ],
+    tip: '红白事不可对冲。白事收的帛金要记情，但还的时候按对方当下这场事的规矩来。'
   }
 ];
 
@@ -1108,7 +1385,7 @@ const SCRIPT_SCENES = [
   {
     id: 'collect_debt', label: '催还/提醒', hint: '给具体时间点，语气平和，别让人下不来台',
     build: (c) => ({
-      stable: `${c.name}，最近整理账本看到之前${c.context ? c.context : '那笔钱'}，想跟您确认一下大概什么时候方便？我这边最近也有点安排，不着急，您方便时回我就行。`,
+      stable: `${c.name}，最近我这边有点安排，想问一下之前${c.context ? c.context : '那笔钱'}大概什么时候方便？不着急，您方便时回我就行。`,
       close: `${c.name}，最近手头有点紧，之前${c.context ? c.context : '那笔钱'}你看这周方便先还一部分吗？剩下的咱们再商量。`,
       brief: `${c.name}，之前那笔钱最近方便还吗？我这边有点急用。`
     })
@@ -1119,6 +1396,24 @@ const SCRIPT_SCENES = [
       stable: `${c.name}，${c.context ? c.context : '您的好日子'}我记着呢。一点心意，不成敬意，祝您一切顺遂。`,
       close: `${c.name}，${c.context ? c.context : '你的事'}就是我的事。红包收下，别跟我客气，改天再聚。`,
       brief: `${c.name}，一点心意，祝好。`
+    })
+  },
+  {
+    /* 还款专用：不能复用 thanks 模板（那生成的是「多亏您帮忙…请您吃饭」）。 */
+    id: 'repay_loan', label: '还款说明', hint: '把金额、方式、时间说清楚，别让对方开口催',
+    build: (c) => ({
+      stable: `${c.name}，之前跟您借的${c.context ? c.context : '那笔钱'}，我这边安排好了，今天转给您。拖了这些天，实在不好意思，也谢谢您当时帮忙。`,
+      close: `${c.name}，之前借你的${c.context ? c.context : '那笔钱'}我转过去了，你看下到账没。谢谢啊，帮了大忙。`,
+      brief: `${c.name}，之前借的钱已转，收到说一声。谢谢！`
+    })
+  },
+  {
+    /* 白事是唯一没有第二次补救机会的场合：话少、说稳，忌道喜、忌提钱、忌劝「想开点」。 */
+    id: 'condolence', label: '白事慰问', hint: '少说多做，到场比话术重要；忌道喜、忌劝想开',
+    build: (c) => ({
+      stable: `${c.name}，惊闻${c.context ? c.context : '家中变故'}，心里很不好受。这种时候说什么都轻，我先过来搭把手，有什么要跑的、要接的，您尽管吩咐。`,
+      close: `${c.name}，刚听说${c.context ? c.context : '家里的事'}，我马上过来。别的先不说，你需要跑腿、接人、守夜，随时喊我。`,
+      brief: `${c.name}，节哀。需要帮忙随时说，我过来。`
     })
   },
   {
@@ -1317,6 +1612,9 @@ function saveOrRestore(before) {
   if (!lastSaveFailed) return true;
   Object.assign(state, before);
   invalidateCache();
+  /* 以前这里静默回滚：保存被拒（内容超长、金额越界、存储写满）时用户什么都看不到，
+     以为记上了，刷新后消失。必须明确告知失败原因。 */
+  toast('保存失败：内容超出长度限制或金额过大，本次修改未写入');
   return false;
 }
 const IDENTITIES = ['领导', '同事', '客户', '朋友', '家人', '长辈', '同学', '邻居', '其他'];
@@ -1829,24 +2127,33 @@ function settleModal(personId) {
   const p = state.persons.find(x => x.id === personId);
   if (!p) return;
   const l = personLedger(personId);
-  if (!l.net) { toast('这笔账已经两清了'); return; }
+  /* 结清必须按「借款」「礼金」两本账分别展示。
+     以前用总净额：礼金 1000 + 一顿饭 300 会显示「欠 700」，
+     而点还款时 settlePrefill 的借款余额是 0，直接提示「已两清」——按钮是死的。 */
+  const bal = balanceByKind(personId);
+  if (!bal.loan && !bal.gift) { toast('这笔账已经两清了'); return; }
+  const loanBtn = bal.loan
+    ? `<button class="settle-opt" data-act="settleGo" data-arg="${personId}|loan">
+        <b>${bal.loan > 0 ? '还款' : '记收款'}</b>
+        <span>${bal.loan > 0 ? `转给对方 ${fmtMoney(bal.loan)}` : `对方转给你 ${fmtMoney(-bal.loan)}`}</span>
+      </button>`
+    : '';
+  const giftBtn = bal.gift
+    ? `<button class="settle-opt" data-act="settleGo" data-arg="${personId}|gift">
+        <b>${bal.gift > 0 ? '回礼' : '对方回礼'}</b>
+        <span>按礼金往来结清 ${fmtMoney(Math.abs(bal.gift))}</span>
+      </button>`
+    : '';
   openSheet(`和 ${esc(p.name)} 结清`, `
     <div class="card" style="margin:0 0 12px;padding:14px">
-      <div class="sub">当前账本</div>
-      <div class="settle-net ${l.net > 0 ? 'neg' : 'pos'}">${ledgerNetLabel(l.net)}</div>
-      <div class="sub" style="margin-top:4px">累计送出 ${fmtMoney(l.given)} · 累计收到 ${fmtMoney(l.received)}</div>
+      <div class="sub">借款</div>
+      <div class="settle-net ${bal.loan > 0 ? 'neg' : 'pos'}">${bal.loan ? ledgerNetLabel(bal.loan) : '两清'}</div>
+      <div class="sub" style="margin-top:8px">礼金</div>
+      <div class="settle-net ${bal.gift > 0 ? 'neg' : 'pos'}">${bal.gift ? ledgerNetLabel(bal.gift) : '两清'}</div>
+      <div class="sub" style="margin-top:6px">累计送出 ${fmtMoney(l.given)} · 累计收到 ${fmtMoney(l.received)}</div>
     </div>
-    <div class="settle-grid">
-      <button class="settle-opt" data-act="settleGo" data-arg="${personId}|loan">
-        <b>${l.net > 0 ? '还款' : '记收款'}</b>
-        <span>${l.net > 0 ? `转给对方 ${fmtMoney(l.net)}` : `对方转给你 ${fmtMoney(-l.net)}`}</span>
-      </button>
-      <button class="settle-opt" data-act="settleGo" data-arg="${personId}|gift">
-        <b>${l.net > 0 ? '回礼' : '对方回礼'}</b>
-        <span>按礼金往来结清</span>
-      </button>
-    </div>
-    <div class="sub" style="margin-top:10px;line-height:1.7">保存前可以把金额改小，只结一部分；金额只进账本，不影响人情分。</div>
+    <div class="settle-grid">${loanBtn}${giftBtn}</div>
+    <div class="sub" style="margin-top:10px;line-height:1.7">借款与礼金分开结：借款要还本金，礼金等对方办事时还，两者不能互相折算。保存前可以把金额改小，只结一部分。</div>
   `, true);
 }
 function settleGo(arg) {
@@ -1904,6 +2211,7 @@ function giftModal(personId) {
       <div class="field" style="flex:1"><label>档位</label><select class="inp" id="gfTier" data-change="giftCalc">${tierOpts}</select></div>
       <div class="field" style="flex:1"><label>城市</label><select class="inp" id="gfCity" data-change="giftCalc">${cityOpts}</select></div>
     </div>
+    <div class="field"><label>打算送什么（可选，用来查忌讳）</label><input class="inp" id="gfGiftName" placeholder="如：茶叶 / 一座挂钟" data-change="giftName"></div>
     <div id="giftResult"></div>
   `, false);
   window.__gift = { personId: selected, occasion: '婚礼', tier: st.giftTier || 'standard', city: st.cityTier || '二线' };
@@ -1915,7 +2223,8 @@ function renderGiftResult() {
   const g = window.__gift;
   const advice = giftAdvice(g.personId, g.occasion, { tier: g.tier, city: g.city });
   const p = state.persons.find(x => x.id === g.personId);
-  const st = LEDGER_STATUS[advice.ledger.status];
+  const giftBal = balanceByKind(g.personId).gift;
+  const st = LEDGER_STATUS[giftBal > 0 ? 'owe' : giftBal < 0 ? 'due' : 'clear'];
   const reasons = advice.reasons.map(r => `<div class="reasonline">· ${esc(r)}</div>`).join('');
   box.innerHTML = `
     <div class="gift-range">
@@ -1925,7 +2234,7 @@ function renderGiftResult() {
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px">
       ${p ? `<span class="chip">${esc(p.identity || '朋友')}</span>` : ''}
-      <span class="chip ${st.cls}">${ledgerNetLabel(advice.ledger.net)}</span>
+      <span class="chip ${st.cls}">${ledgerNetLabel(giftBal)}</span>
       <span class="chip">${esc(advice.tier)}档 · ${esc(advice.city)}</span>
     </div>
     ${p && (p.likes || p.taboos) ? `<div class="sub" style="margin-top:8px">${p.likes ? `喜欢：${esc(p.likes)}` : ''}${p.likes && p.taboos ? ' · ' : ''}${p.taboos ? `避开：${esc(p.taboos)}` : ''}</div>` : ''}
@@ -1935,6 +2244,19 @@ function renderGiftResult() {
       <button class="btn sm ghost" data-act="ledgerModal">看账本</button>
     </div>
     <div class="gift-reasons" style="margin-top:10px">${reasons}</div>
+    ${(() => {
+      const nameEl = document.getElementById('gfGiftName');
+      const hits = nameEl && nameEl.value ? checkGiftTaboo(nameEl.value, g.occasion) : [];
+      if (!hits.length) return '';
+      return `<div class="gift-reasons" style="margin-top:10px"><div class="sub" style="font-weight:600;margin-bottom:4px;color:#b25d5d">这份礼物不建议送</div>${hits.map(h => `<div class="reasonline" style="color:#b25d5d">· 「${esc(h.keyword)}」${esc(h.reason)}</div>`).join('')}</div>`;
+    })()}
+    ${(() => {
+      const et = etiquetteTips(g.occasion, advice.identity);
+      const av = giftAvoidTips(g.occasion);
+      const items = [...av.map(t => ({ severity: 'normal', text: t })), ...et];
+      if (!items.length) return '';
+      return `<div class="gift-reasons" style="margin-top:10px"><div class="sub" style="font-weight:600;margin-bottom:4px">礼俗提醒</div>${items.map(t => `<div class="reasonline" ${t.severity === 'high' ? 'style="color:#b25d5d"' : ''}>· ${esc(t.text)}</div>`).join('')}</div>`;
+    })()}
     <div class="sub" style="margin-top:10px;font-size:11px;line-height:1.7;opacity:.8">${esc(advice.note)}</div>`;
   window.__gift.advice = advice;
 }
@@ -2825,11 +3147,13 @@ function personForm(id) {
 }
 
 /* ---------- 事件表单 ---------- */
-const DIR_OPTIONS = [['none', '不涉及金额'], ['in', '对方给我'], ['out', '我给对方']];
+const DIR_OPTIONS = [['none', '不涉及金额'], ['in', '对方给我 / 我借入'], ['out', '我给对方 / 我借出']];
 function defaultDir(type) {
   if (type === 'gift_get') return 'in';
   if (type === 'gift_give') return 'out';
-  if (type === 'money') return 'in';
+  /* 金钱往来绝不预填方向：预填「对方给我」会让用户顺手保存成
+     「我借出 5000」→「我欠对方 5000」，方向反一倍。
+     必须由用户显式选择；选不涉及金额则不记入账本。 */
   return 'none';
 }
 function dirOptions(sel) {
@@ -3267,6 +3591,9 @@ function onClick(e) {
         /* 与文件导入走同一条清洗链：剪贴板内容同样是外部输入，
            直接 applyImport 会把 progress.best='oops' 之类的脏值带进 state。 */
         const clean = sanitizeImport(d);
+        /* 剪贴板与文件导入必须同一套空数据保护：清洗会丢掉没有名字的联系人，
+           一份全无效的备份清洗后就是 0 条，照单全收等于静默清空现有账本。 */
+        if (clean.persons.length === 0) { toast('导入失败：没有可用的联系人，已保留现有数据'); break; }
         if (state.persons.length) {
           const importView = $('#modal-root').innerHTML;
           confirmModal('导入会覆盖当前所有数据（建议先导出备份）。确定继续吗？', () => {
@@ -3398,6 +3725,10 @@ function onInput(e) {
       const si = $('#fSearch');
       if (si) { si.focus(); const v = si.value; si.setSelectionRange(v.length, v.length); }
     }, 180);
+  } else if (act === 'giftName') {
+    /* 礼物名称只影响「忌讳提示」，不影响金额；防抖后重渲染结果区即可。 */
+    clearTimeout(window.__giftNameTimer);
+    window.__giftNameTimer = setTimeout(() => { renderGiftResult(); }, 200);
   } else if (act === 'scriptInput') {
     if (!window.__script) return;
     window.__script.context = el.value;
