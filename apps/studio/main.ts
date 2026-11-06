@@ -244,9 +244,9 @@ export function mountStudio(studio: StudioStore, doc: Document): () => void {
     if (!el) return;
     const act = el.dataset.act ?? '';
 
-    if (act === 'nav') {
+    if (act === 'nav' || act === 'entry-open') {
       const view = el.dataset.view as StudioView | undefined;
-      if (view) studio.setView(view);
+      if (view && VIEWS.some((v) => v.id === view)) studio.setView(view);
       return;
     }
     if (act === 'load-demo') {

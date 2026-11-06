@@ -45,7 +45,7 @@ body{
 body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
   background:repeating-linear-gradient(0deg, rgba(122,105,80,.035) 0 1px, transparent 1px 27px),
              repeating-linear-gradient(90deg, rgba(122,105,80,.024) 0 1px, transparent 1px 27px)}
-#app{max-width:720px;margin:0 auto;min-height:100vh;position:relative;z-index:1;padding-bottom:calc(66px + var(--sb))}
+#app{max-width:720px;margin:0 auto;min-height:100vh;position:relative;z-index:1;padding-bottom:calc(88px + var(--sb))}
 ::selection{background:rgba(95,133,117,.25)}
 
 /* ---------- 顶栏（日记扉页） ---------- */
@@ -185,9 +185,12 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.6}
 
 /* ---------- 修炼（印章） ---------- */
 .level-banner{display:flex;align-items:center;gap:14px}
-.level-badge{flex:none;width:62px;height:62px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  border:2px solid var(--teal);color:var(--teal);font-weight:700;font-family:var(--kaiti);background:rgba(95,133,117,.06);box-shadow:0 0 0 4px rgba(95,133,117,.08)}
-.level-badge .lv{font-size:11px;color:var(--sub);font-weight:400;font-family:var(--serif)}
+/* 段位徽章：原来是 62px 圆形，四字段位名会被挤成三行。
+   改成圆角方块并限制行数，名称与智慧值分行显示。 */
+.level-badge{flex:none;min-width:76px;padding:10px 12px;border-radius:14px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:3px;border:2px solid var(--teal);color:var(--teal);font-weight:700;font-family:var(--kaiti);
+  font-size:14px;line-height:1.2;white-space:nowrap;background:rgba(95,133,117,.06);box-shadow:0 0 0 4px rgba(95,133,117,.06)}
+.level-badge .lv{font-size:10.5px;color:var(--sub);font-weight:400;font-family:var(--serif);white-space:nowrap}
 .pbar{height:8px;border-radius:8px;background:rgba(122,105,80,.14);overflow:hidden;margin-top:8px}
 .pbar .fill{height:100%;background:linear-gradient(90deg,#7da08f,#5f8575);border-radius:8px;transition:width .3s}
 .scen-card{background:var(--card);border:1px solid var(--line2);border-radius:var(--radius);padding:14px;margin:0 14px 10px;cursor:pointer;transition:box-shadow .15s;box-shadow:var(--shadow2)}
@@ -276,6 +279,63 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.6}
 .daterow:last-child{border-bottom:none}
 .datebadge{flex:none;min-width:42px;text-align:center;font-size:10px;font-weight:700;color:var(--teal);background:rgba(95,133,117,.11);border:1px solid rgba(95,133,117,.25);border-radius:8px;padding:4px 5px}
 .toolgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+/* ---------- 首页卡片宫格 ---------- */
+.entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 14px}
+.entry-card{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);
+  border:1px solid var(--line2);border-radius:14px;padding:14px 12px;box-shadow:var(--shadow2);cursor:pointer;
+  font-family:var(--serif);color:var(--text);min-height:74px;transition:transform .08s,box-shadow .18s,border-color .15s}
+.entry-card:hover{box-shadow:0 8px 20px rgba(122,105,80,.12);border-color:rgba(95,133,117,.4)}
+.entry-card:active{transform:scale(.98)}
+.entry-ic{flex:none;width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:rgba(95,133,117,.1)}
+.entry-ic svg{width:20px;height:20px;stroke:var(--teal);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.entry-card.tone-amber .entry-ic{background:rgba(201,168,106,.16)}.entry-card.tone-amber .entry-ic svg{stroke:var(--amber)}
+.entry-card.tone-blue .entry-ic{background:rgba(138,166,201,.16)}.entry-card.tone-blue .entry-ic svg{stroke:var(--blue)}
+.entry-card.tone-red .entry-ic{background:rgba(201,123,123,.15)}.entry-card.tone-red .entry-ic svg{stroke:var(--red)}
+.entry-card.tone-green .entry-ic{background:rgba(127,174,131,.16)}.entry-card.tone-green .entry-ic svg{stroke:var(--green)}
+.entry-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.entry-title{font-size:14px;font-weight:700;color:var(--inkdeep)}
+.entry-badge{font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entry-go{flex:none;color:var(--dim);font-size:18px;line-height:1}
+@media(max-width:380px){.entry-grid{grid-template-columns:1fr}}
+
+/* ---------- 二级页与返回 ---------- */
+.subpage{padding-top:2px}
+.backlink{display:inline-flex;align-items:center;gap:4px;background:none;border:none;cursor:pointer;
+  font-family:var(--serif);font-size:13.5px;color:var(--teal);padding:10px 14px 2px;min-height:40px}
+.backlink:hover{text-decoration:underline}
+
+/* ---------- 引导向导 ---------- */
+.wizard-teaser{background:linear-gradient(135deg,rgba(201,168,106,.10),rgba(95,133,117,.08)),var(--card);
+  border-color:rgba(201,168,106,.32)}
+.wt-kicker{font-size:11px;letter-spacing:2px;color:var(--amber);margin-bottom:6px}
+.wt-title{font-family:var(--kaiti);font-size:17px;color:var(--inkdeep);margin-bottom:10px}
+.wt-steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.wt-steps span{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--sub);
+  background:rgba(255,253,247,.85);border:1px solid var(--line2);border-radius:20px;padding:4px 10px}
+.wt-steps b{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;
+  background:var(--teal);color:#fffdf6;font-size:10px;font-weight:700}
+.step-bar{display:flex;gap:6px;margin:2px 0 16px}
+.step-bar i{flex:1;height:3px;border-radius:2px;background:rgba(185,164,128,.28)}
+.step-bar i.on{background:var(--teal)}
+.step-hint{font-size:11px;color:var(--dim);letter-spacing:1px;margin-bottom:8px}
+.wiz-title{font-family:var(--kaiti);font-size:19px;color:var(--inkdeep);margin-bottom:12px;line-height:1.5}
+.wiz-options{display:flex;flex-direction:column;gap:8px}
+.wiz-opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card2);
+  border:1px solid var(--line2);border-radius:12px;padding:13px 14px;font-family:var(--serif);font-size:14px;
+  color:var(--text);cursor:pointer;min-height:48px;transition:border-color .15s,transform .08s}
+.wiz-opt:hover{border-color:rgba(95,133,117,.45)}
+.wiz-opt:active{transform:scale(.99)}
+.wiz-opt .k{flex:none;width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;
+  background:rgba(95,133,117,.1);color:var(--teal);font-size:12px;font-weight:700}
+.wiz-opt.main{background:linear-gradient(135deg,rgba(95,133,117,.14),rgba(95,133,117,.06));border-color:rgba(95,133,117,.4)}
+.wiz-result-range{font-family:var(--kaiti);font-size:30px;color:var(--teal);text-align:center;margin:6px 0 2px}
+.wiz-result-mid{text-align:center;font-size:12.5px;color:var(--sub);margin-bottom:12px}
+.wiz-block{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.wiz-block h4{font-size:13px;font-weight:700;color:var(--inkdeep);margin-bottom:6px}
+.wiz-block .line{font-size:12.5px;color:var(--sub);line-height:1.75}
+.wiz-quote{background:var(--card2);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;
+  font-size:13px;line-height:1.8;color:var(--text);margin-top:6px}
+
 .tool{background:rgba(250,246,236,.85);border:1px solid var(--line2);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:3px}
 .tool b{font-size:12.5px;color:var(--inkdeep)}
 .tool span{font-size:11px;color:var(--sub);line-height:1.6}
@@ -324,7 +384,7 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.6}
   <header class="topbar">
     <div class="brand">
       <svg viewBox="0 0 32 32" fill="none"><path d="M16 3 29 16 16 29 3 16Z" stroke="#5f8575" stroke-width="1.8" stroke-linejoin="round" fill="rgba(95,133,117,.10)"/><path d="M16 9.5 23 16l-7 6.5L9 16z" stroke="#9cbfa8" stroke-width="1.2" stroke-linejoin="round"/><path d="M5 20.5c6-7.5 16-7.5 22 0" stroke="#c9a86a" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="16" r="2.2" fill="#5f8575" stroke="none"/></svg>
-      <span>EQ-Worker<span class="slogan">人情世故助手</span></span><span class="ver">v3.6.0</span>
+      <span>EQ-Worker<span class="slogan">人情世故助手</span></span><span class="ver">v3.7.0</span>
     </div>
     <div class="scorebox">
       <div class="lab">人情指数</div>
@@ -343,11 +403,9 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.6}
 
   <!-- 底部导航 -->
   <nav class="tabbar" id="tabbar">
-    <button class="tab" data-act="go" data-arg="assistant"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 4.8L19 10l-4.8 2.2L12 17l-2.2-4.8L5 10l4.8-2.2z"/><path d="M18 16l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/></svg>助手<span class="tabdot"></span></button>
-    <button class="tab" data-act="go" data-arg="radar"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6m9 3h-6"/></svg>雷达<span class="tabdot"></span></button>
+    <button class="tab" data-act="go" data-arg="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10.5V20h12v-9.5"/><path d="M10 20v-5h4v5"/></svg>首页<span class="tabdot"></span></button>
     <button class="tab" data-act="go" data-arg="persons"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.4c2.3.3 3.9 1.9 4.5 4.1"/></svg>人脉<span class="tabdot"></span></button>
-    <button class="tab" data-act="go" data-arg="record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8m-4-4h8"/></svg>记录<span class="tabdot"></span></button>
-    <button class="tab" data-act="go" data-arg="train"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 2.4 3.2-.3.3 3.2L20.3 11l-2.4 2.4.3 3.2-3.2.3L12 19.5l-2.4-2.4-3.2.3-.3-3.2L3.7 13l2.4-2.4-.3-3.2 3.2-.3z"/><path d="M9.5 12.2l1.7 1.7 3.3-3.8"/></svg>修炼<span class="tabdot"></span></button>
+    <button class="tab" data-act="go" data-arg="play"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 2.4 3.2-.3.3 3.2L20.3 11l-2.4 2.4.3 3.2-3.2.3L12 19.5l-2.4-2.4-3.2.3-.3-3.2L3.7 13l2.4-2.4-.3-3.2 3.2-.3z"/><path d="M9.5 12.2l1.7 1.7 3.3-3.8"/></svg>玩法<span class="tabdot"></span></button>
     <button class="tab" data-act="go" data-arg="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="2.6"/><path d="M6.5 18.5c.9-2.6 2.9-3.9 5.5-3.9s4.6 1.3 5.5 3.9"/></svg>我的<span class="tabdot"></span></button>
   </nav>
 </div>
@@ -439,7 +497,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 
 /* 品牌（Logo / 名称 / Slogan 统一出口） */
 const LOGO_SVG = `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3 29 16 16 29 3 16Z" stroke="#5f8575" stroke-width="1.8" stroke-linejoin="round" fill="rgba(95,133,117,.10)"/><path d="M16 9.5 23 16l-7 6.5L9 16z" stroke="#9cbfa8" stroke-width="1.2" stroke-linejoin="round"/><path d="M5 20.5c6-7.5 16-7.5 22 0" stroke="#c9a86a" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="16" r="2.2" fill="#5f8575" stroke="none"/></svg>`;
-const BRAND = { name: 'EQ-Worker', cn: '人情世故助手', slogan: '把人情账记明白，把关系经营成细水长流', en: 'EQ · WORKER', version: 'v3.6.0' };
+const BRAND = { name: 'EQ-Worker', cn: '人情世故助手', slogan: '把人情账记明白，把关系经营成细水长流', en: 'EQ · WORKER', version: 'v3.7.0' };
 
 function timeAgo(ts) {
   const s = (Date.now() - ts) / 1000;
@@ -1748,6 +1806,72 @@ const SCENARIOS = [
       { t: '干脆不去，当年那 501 就算两清', s: 20, r: '把白事帛金当债务对冲，在人情上是最伤人的算法。' }
     ],
     tip: '红白事不可对冲。白事收的帛金要记情，但还的时候按对方当下这场事的规矩来。'
+  },
+  {
+    id: 'seating', diff: '高手', tag: '饭局酒桌', title: '请客吃饭，主位该留给谁？',
+    scene: '你张罗了一场饭局，请了部门领导和两位老同事。包间是圆桌，进门正对的那把椅子空着。',
+    choices: [
+      { t: '自己坐主位，方便照应全场', s: 25, r: '主位是给最尊贵客人的，主人坐了会显得不懂规矩。' },
+      { t: '让领导坐正对门的主位，自己坐靠近门口的位置好招呼服务员', s: 92, r: '主位给尊客、主人坐近门照应，是最通行的座次逻辑。' },
+      { t: '按到场先后随便坐', s: 40, r: '饭局座次本身就是一种表态，随便坐容易让敏感的人多想。' },
+      { t: '让年纪最大的老同事坐主位', s: 65, r: '年龄是重要因素，但职场饭局里职级与主客关系通常优先；拿不准可先让一次。' }
+    ],
+    tip: '圆桌三原则：正对门是主位给尊客，主人坐近门照应，主宾两侧按亲疏与职级交错。'
+  },
+  {
+    id: 'proxy_gift', diff: '进阶', tag: '礼尚往来', title: '同事让你帮忙代随礼，要给吗？',
+    scene: '同事小李临时出差，让你帮他把婚礼礼金带给新郎，说「回头转你」。',
+    choices: [
+      { t: '先垫上，事后再说', s: 60, r: '帮忙可以，但金额和凭证不说清楚，事后容易扯不清。' },
+      { t: '问清金额，代随后在礼簿上写小李的名字，并把金额和截图发给他', s: 92, r: '代随的关键是「记谁的名」与「留痕」：礼簿写他的名字，情分归他；凭证留给你，钱不糊涂。' },
+      { t: '直接拒绝，让他自己想办法', s: 35, r: '举手之劳的忙拒绝得太干脆，会伤同事关系。' },
+      { t: '帮他随了，但礼簿上写自己的名字', s: 20, r: '钱是他出的，名字写你就等于吞了他的情分，这是最不该犯的错。' }
+    ],
+    tip: '代随三件事：问清金额、礼簿写对方名字、截图留痕。做对了是顺手人情，做错了是纠纷。'
+  },
+  {
+    id: 'gift_rejected', diff: '进阶', tag: '礼尚往来', title: '送出去的礼被退回来了，怎么办？',
+    scene: '你给客户送了一盒茶叶，第二天对方让助理原样退回，说「心意领了，东西不能收」。',
+    choices: [
+      { t: '再送一次，加重分量', s: 20, r: '对方已经明确拒绝，再加码会让关系变紧张，也可能让对方为难。' },
+      { t: '接受退回，换成一张手写卡片或一句真诚的话，不再送实物', s: 90, r: '退礼往往是不想欠人情或有合规顾虑。改用不构成负担的表达，既保面子也不违规。' },
+      { t: '当场问「是不是嫌少」', s: 15, r: '把对方的顾虑理解成嫌少，会让场面很难看。' },
+      { t: '什么都不说，以后不再来往', s: 30, r: '一次退礼不等于关系破裂，冷处理反而真的断了。' }
+    ],
+    tip: '被退礼先想「对方在避什么」：避人情、避合规、避负担。换一种不构成负担的表达，比加钱有用。'
+  },
+  {
+    id: 'elder_birthday', diff: '进阶', tag: '家庭饭桌', title: '长辈七十大寿，送什么合适？',
+    scene: '外婆七十大寿，家里要办寿宴。你想送份礼，但不确定送什么不会踩忌讳。',
+    choices: [
+      { t: '送一套高档钟表，实用又有面子', s: 15, r: '「送钟」谐音「送终」，是寿礼最典型的忌讳，尤其不能送长辈。' },
+      { t: '送寿桃寿面，再加一件她平时念叨过的实用物件', s: 92, r: '寿礼重「意头」也重「实用」：寿桃寿面应景，加上她真正需要的东西才贴心。' },
+      { t: '直接给一个大红包，最省事', s: 55, r: '红包不出错，但对直系长辈略显敷衍，配一件小物会更暖。' },
+      { t: '送一双好鞋，祝她走得更远', s: 25, r: '「鞋」谐音「邪」，也有「走掉」之意，送长辈并不吉利。' }
+    ],
+    tip: '寿礼忌钟、鞋、伞；寿桃寿面是安全牌。部分地区讲究「过九不过十」，办之前先问一句家里的规矩。'
+  },
+  {
+    id: 'colleague_debt', diff: '高手', tag: '金钱往来', title: '同事借了钱一直不提，怎么开口？',
+    scene: '三个月前同事老周借了你 3000，说「下月发工资就还」。现在他换了新手机，却一次没提过还钱。',
+    choices: [
+      { t: '在办公室里当众提一句，让他下不来台', s: 15, r: '当众催债等于撕破脸，钱也许能要回来，关系一定没了。' },
+      { t: '私下找他，说自己最近有笔支出，问他什么时候方便', s: 90, r: '给一个「我也需要用钱」的由头，既提醒了对方，也给了他台阶。' },
+      { t: '继续等，怕伤感情', s: 35, r: '拖得越久越难开口，对方也可能真的忘了；沉默不是体面，是积累怨气。' },
+      { t: '让共同的朋友去转告', s: 30, r: '第三人传话会让事情变复杂，还容易被解读成「到处说他欠钱」。' }
+    ],
+    tip: '催还的原则：私下、给由头、给台阶。说「我最近要用钱」比说「你该还我了」有效得多。'
+  },
+  {
+    id: 'income_question', diff: '进阶', tag: '家庭饭桌', title: '亲戚当众问「你一个月挣多少」',
+    scene: '家族聚会上，二舅端着酒杯问：「听说你在大城市混得不错，一个月挣多少啊？」满桌人都看过来。',
+    choices: [
+      { t: '如实报数字，显得坦诚', s: 45, r: '收入一旦说出口，很快就会变成亲戚间的比较和借钱的由头。' },
+      { t: '笑着说「够花，比不上您家孩子」，把话头递回去', s: 90, r: '不正面回答、又不冷场，把话题转回对方身上，是这类问题的标准解法。' },
+      { t: '冷脸说「这个不方便说」', s: 55, r: '边界是对的，但语气硬会让满桌尴尬，长辈也会觉得你不给面子。' },
+      { t: '编一个很低的数字', s: 40, r: '短期省事，但后续容易被戳穿，也可能引来「那你怎么还买这买那」的追问。' }
+    ],
+    tip: '被问收入的通用解法：不报数字、不冷场、把球踢回去。「够花」+ 反问，比真话和假话都安全。'
   }
 ];
 
@@ -2194,15 +2318,27 @@ function render() {
   disposeCharts();
   const v = $('#view');
   switch (state.tab) {
-    case 'assistant': v.innerHTML = viewAssistant(); break;
-    case 'radar': v.innerHTML = viewRadar(); break;
+    /* 四 Tab 布局：首页（卡片宫格）/ 人脉 / 玩法 / 我的。
+       二级页通过 homePage 动作进入，用 state.sub 标记，返回用 homeBack。
+       旧 tab 名（assistant/radar/record/train）保留为别名，
+       避免已有用户的书签、eqworker_tab 持久化值与旧 e2e 直接失效。 */
+    case 'assistant': v.innerHTML = viewHome(); break;
+    case 'home': v.innerHTML = viewHome(); break;
+    case 'radar': v.innerHTML = viewPlayPage(); break;
+    case 'play': v.innerHTML = viewPlayPage(); break;
     case 'persons': v.innerHTML = viewPersons(); break;
     case 'record': v.innerHTML = viewRecord(); break;
-    case 'train': v.innerHTML = viewTrain(); break;
+    case 'train': v.innerHTML = viewPlayPage(); break;
     case 'me': v.innerHTML = viewMe(); break;
+    case 'actions': v.innerHTML = viewActionsPage(); break;
+    case 'ledgerPage': v.innerHTML = viewLedgerPage(); break;
+    case 'healthPage': v.innerHTML = viewHealthPage(); break;
   }
   renderTop();
-  $$('#tabbar .tab').forEach(t => t.classList.toggle('active', t.dataset.arg === state.tab));
+  /* 4 个 Tab；旧别名（assistant/radar/train）映射到新 Tab 上，保证高亮正确。 */
+  const _tabAlias = { assistant: 'home', radar: 'play', train: 'play', record: 'home', actions: 'home', ledgerPage: 'home', healthPage: 'home' };
+  const _activeTab = _tabAlias[state.tab] || state.tab;
+  $$('#tabbar .tab').forEach(t => t.classList.toggle('active', t.dataset.arg === _activeTab));
   afterRender();
 }
 function renderTop() {
@@ -2215,11 +2351,13 @@ function renderTop() {
 }
 function afterRender() {
   /* 各视图图表在 html 注入后由本钩子创建 */
-  if (state.tab === 'radar') {
+  const _playTab = state.tab === 'radar' || state.tab === 'play' || state.tab === 'train';
+  if (_playTab && document.getElementById('homeChart')) {
     const m = overallMetrics();
     if (m) makeChart('homeChart', radarOption(['人脉规模', '人情热度', '往来频率', '人情信用', '处世智慧'],
       [m.scale, Math.round(m.heatAvg), m.freq, Math.round(m.credit), m.wisdom]), onHomeChartClick);
   }
+  if (_playTab && document.getElementById('network-canvas')) drawNetwork(document.getElementById('network-canvas'));
   if (state.tab === 'me' && document.getElementById('trendChart')) {
     const now = new Date();
     const months = [];
@@ -2241,9 +2379,7 @@ function afterRender() {
       tooltip: { trigger: 'axis', backgroundColor: '#fffdf7', borderColor: 'rgba(185,164,128,.35)', borderWidth: 1, textStyle: { color: '#4a4238', fontSize: 12 }, formatter: (ps) => ps[0].axisValue + '：' + ps[0].value + ' 笔往来' }
     });
   }
-  if (state.tab === 'me' && document.getElementById('network-canvas')) {
-    drawNetwork(document.getElementById('network-canvas'));
-  }
+  /* 关系网络已迁到「玩法」页，由 _playTab 分支统一绘制。 */
   if (state.tab === 'me' && document.getElementById('typeChart')) {
     const nowT = new Date();
     const yStartT = `${nowT.getFullYear() - 1}-${String(nowT.getMonth() + 1).padStart(2, '0')}-01`;
@@ -2381,7 +2517,11 @@ function actionIcon(kind) {
     thanks: '<path d="M4 12l5-5v3h8v4H9v3z"/><path d="M17 8l3 4-3 4"/>',
     key: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M17 8l4 4-4 4"/>',
     todo: '<path d="M4 6h16v12H4z"/><path d="M8 4v4m8-4v4"/><path d="M8 12l3 3 5-5"/>',
-    fest: '<path d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 8v5m0 3h.01"/>'
+    fest: '<path d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 8v5m0 3h.01"/>',
+    /* 礼盒与餐具：首页卡片与引导会用到；缺省会退化成空圆圈。 */
+    gift: '<path d="M4 10h16v10H4z"/><path d="M4 10l2-4h5v4m2 0V6h5l2 4"/><path d="M12 10v10"/>',
+    meal: '<path d="M6 3v8a3 3 0 0 0 6 0V3"/><path d="M9 11v10"/><path d="M17 3c-1.5 2-2 3.5-2 6s.5 4 2 6v6"/>',
+    talk: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8m-8 3h5"/>'
   }[kind] || '<circle cx="12" cy="12" r="9"/>';
 }
 function actionCard(a) {
@@ -2397,6 +2537,345 @@ function actionCard(a) {
     </div>
   </div>`;
 }
+/* 今日情景：与旧版 viewTrain 同一算法（按天取模），抽成函数供「玩法」页复用。 */
+function todayScenario() {
+  return SCENARIOS[Math.floor(Date.now() / DAY) % SCENARIOS.length];
+}
+
+/* ---------------- 首页：卡片宫格 + 引导 ----------------
+   设计意图：入口不再按「功能分类」平铺，而是按「用户想干什么」组织成卡片。
+   每张卡带实时状态角标（不是静态说明），点进去是二级页，二级页有返回。 */
+
+/* 卡片入口定义：icon / 标题 / 动态角标 / 目标动作 */
+function homeEntries() {
+  const actions = buildActions(99);
+  const lt = ledgerTotals();
+  const health = healthRanking();
+  const weak = health.filter(x => x.h.score < 60).length;
+  const pending = state.reminders.filter(r => r.status === 'pending').length;
+  return [
+    {
+      id: 'actions', title: '今日行动', icon: 'bday',
+      badge: actions.length ? actions.length + ' 件待办' : '今天清完了',
+      tone: actions.length ? 'teal' : 'green',
+      act: 'homePage', arg: 'actions'
+    },
+    {
+      id: 'ledger', title: '人情账本', icon: 'money',
+      badge: lt.net ? ledgerNetShort(Math.abs(lt.net)) : '两清',
+      tone: lt.net > 0 ? 'amber' : lt.net < 0 ? 'blue' : 'green',
+      act: 'homePage', arg: 'ledger'
+    },
+    {
+      id: 'health', title: '关系体检', icon: 'key',
+      badge: weak ? weak + ' 段需经营' : '都还不错',
+      tone: weak ? 'red' : 'green',
+      act: 'homePage', arg: 'health'
+    },
+    {
+      id: 'gift', title: '随礼参谋', icon: 'gift',
+      badge: '按关系算三档',
+      tone: 'amber',
+      act: 'wizard'
+    },
+    {
+      id: 'script', title: '话术参谋', icon: 'talk',
+      badge: SCRIPT_SCENES.filter(function (s) { return s && s.build; }).length + ' 个场景',
+      tone: 'blue',
+      act: 'scriptModal', arg: 'reconnect|'
+    },
+    {
+      id: 'record', title: '记一笔', icon: 'meal',
+      badge: pending ? pending + ' 项待办' : '10 秒记完',
+      tone: 'teal',
+      act: 'go', arg: 'record'
+    }
+  ];
+}
+
+function entryCardHtml(e) {
+  return '<button class="entry-card tone-' + e.tone + '" data-act="' + e.act + '" data-arg="' + esc(e.arg || '') + '" aria-label="' + esc(e.title) + '，' + esc(e.badge) + '">' +
+    '<span class="entry-ic"><svg viewBox="0 0 24 24">' + actionIcon(e.icon) + '</svg></span>' +
+    '<span class="entry-body">' +
+      '<span class="entry-title">' + esc(e.title) + '</span>' +
+      '<span class="entry-badge">' + esc(e.badge) + '</span>' +
+    '</span>' +
+    '<span class="entry-go" aria-hidden="true">›</span>' +
+  '</button>';
+}
+
+/* 新手引导入口：一次一问，三步给出可执行结果 */
+function wizardTeaser() {
+  const has = state.persons.length > 0;
+  return '<div class="card wizard-teaser">' +
+    '<div class="wt-kicker">不知道从哪开始？</div>' +
+    '<div class="wt-title">跟着问三个问题，直接给答案</div>' +
+    '<div class="wt-steps">' +
+      '<span><b>1</b>要办什么事</span>' +
+      '<span><b>2</b>给谁</span>' +
+      '<span><b>3</b>给多少、怎么说</span>' +
+    '</div>' +
+    '<button class="btn primary block" data-act="wizard">开始引导' + (has ? '' : '（先加一位人脉也行）') + '</button>' +
+  '</div>';
+}
+
+/* ---------------- 三步引导向导 ----------------
+   目标：不用先理解「账本/参谋/体检」这些概念，跟着问答走完就能拿到结果。
+   全程复用既有计算：giftAdvice / etiquetteTips / giftAvoidTips / checkGiftTaboo / buildScripts。
+   引导状态存在 window.__wiz，不写进 state（避免污染持久化数据）。 */
+
+const WIZ_SCENES = [
+  { id: '婚礼', label: '婚礼 / 订婚', hint: '最常见的一类，金额按关系分档' },
+  { id: '满月', label: '满月 / 百日', hint: '看关系亲疏，实物礼也合适' },
+  { id: '乔迁', label: '乔迁 / 新居', hint: '关系一般可以送实用物件' },
+  { id: '寿宴', label: '寿宴 / 长辈生日', hint: '寿礼讲究多，忌讳也要避' },
+  { id: '白事', label: '白事 / 吊唁', hint: '帛金取单数，到场比金额重要' },
+  { id: '探病', label: '探病 / 慰问', hint: '以实物慰问为主，忌讳较多' },
+  { id: '生日', label: '生日', hint: '朋友轻松、长辈庄重' },
+  { id: '日常', label: '就日常走动', hint: '请顿饭或带点小东西' }
+];
+
+function startWizard() {
+  window.__wiz = { step: 1, scene: '', personId: '' };
+  renderWizard();
+}
+
+function renderWizard() {
+  const w = window.__wiz;
+  if (!w) { startWizard(); return; }
+  const bar = '<div class="step-bar">' +
+    [1, 2, 3].map(function (n) { return '<i class="' + (w.step >= n ? 'on' : '') + '"></i>'; }).join('') +
+  '</div>';
+  let body = '';
+  if (w.step === 1) {
+    body = '<div class="step-hint">第 1 / 3 步</div>' +
+      '<div class="wiz-title">最近要办什么事？</div>' +
+      '<div class="wiz-options">' +
+      WIZ_SCENES.map(function (s, i) {
+        return '<button class="wiz-opt" data-act="wizardScene" data-arg="' + esc(s.id) + '">' +
+          '<span class="k">' + (i + 1) + '</span>' +
+          '<span style="flex:1"><b style="display:block;font-size:14px">' + esc(s.label) + '</b>' +
+          '<span style="font-size:11.5px;color:var(--sub)">' + esc(s.hint) + '</span></span>' +
+          '<span style="color:var(--dim)">›</span></button>';
+      }).join('') +
+      '</div>';
+  } else if (w.step === 2) {
+    const opts = state.persons.map(function (p) {
+      return '<button class="wiz-opt" data-act="wizardPerson" data-arg="' + p.id + '">' +
+        '<span class="k">' + esc(initials(p.name)) + '</span>' +
+        '<span style="flex:1"><b style="display:block;font-size:14px">' + esc(p.name) + '</b>' +
+        '<span style="font-size:11.5px;color:var(--sub)">' + esc(p.identity || '朋友') +
+        ((p.tags || []).length ? ' · ' + esc((p.tags || []).slice(0, 2).join('、')) : '') + '</span></span>' +
+        '<span style="color:var(--dim)">›</span></button>';
+    }).join('');
+    body = '<div class="step-hint">第 2 / 3 步</div>' +
+      '<div class="wiz-title">这份心意给谁？</div>' +
+      '<div class="wiz-options">' +
+        (opts || '<div class="line" style="font-size:13px;color:var(--sub)">还没有人脉。可以先加一位，或直接按「通用」估算。</div>') +
+        '<button class="wiz-opt main" data-act="wizardPerson" data-arg="__generic__">' +
+          '<span class="k">?</span><span style="flex:1"><b style="display:block;font-size:14px">不确定 / 通用参考</b>' +
+          '<span style="font-size:11.5px;color:var(--sub)">按普通朋友关系估算</span></span><span style="color:var(--dim)">›</span></button>' +
+        '<button class="wiz-opt" data-act="personForm"><span class="k">＋</span>' +
+          '<span style="flex:1"><b style="display:block;font-size:14px">先添加一位人脉</b>' +
+          '<span style="font-size:11.5px;color:var(--sub)">加完可以再回来走引导</span></span></button>' +
+      '</div>';
+  } else {
+    body = renderWizardResult();
+  }
+  openSheet('跟着走三步', bar + body, true);
+  if (!window.__wiz || window.__wiz.step === 1) { /* noop */ }
+}
+
+function wizardPickScene(scene) {
+  if (!window.__wiz) window.__wiz = { step: 1, scene: '', personId: '' };
+  window.__wiz.scene = scene;
+  window.__wiz.step = 2;
+  renderWizard();
+}
+
+function wizardPickPerson(personId) {
+  if (!window.__wiz) window.__wiz = { step: 2, scene: '婚礼', personId: '' };
+  window.__wiz.personId = personId === '__generic__' ? '' : personId;
+  window.__wiz.step = 3;
+  renderWizard();
+}
+
+function renderWizardResult() {
+  const w = window.__wiz || { scene: '婚礼', personId: '' };
+  const scene = w.scene || '婚礼';
+  const person = w.personId ? state.persons.find(function (p) { return p.id === w.personId; }) : null;
+  const advice = giftAdvice(person ? person.id : '', scene);
+  const identity = advice.identity;
+  const etiquette = etiquetteTips(scene, identity);
+  const avoid = giftAvoidTips(scene);
+  const scriptScene = scene === '白事' ? 'condolence' : scene === '探病' ? 'visit_sick' : 'gift';
+  const scripts = buildScripts(scriptScene, person ? person.id : '', '');
+
+  const high = etiquette.filter(function (t) { return t.severity === 'high'; });
+  const normal = etiquette.filter(function (t) { return t.severity !== 'high'; });
+
+  const range = '<div class="wiz-result-range">' + esc(fmtMoney(advice.low)) + ' — ' + esc(fmtMoney(advice.high)) + '</div>' +
+    '<div class="wiz-result-mid">建议中位 ' + esc(fmtMoney(advice.mid)) + ' · ' +
+    esc(advice.identity) + ' · ' + esc(advice.occasion) + '</div>';
+
+  const why = '<div class="wiz-block"><h4>为什么是这个数</h4>' +
+    advice.reasons.map(function (r) { return '<div class="line">· ' + esc(r) + '</div>'; }).join('') +
+    '</div>';
+
+  const tabooLines = avoid.concat(high.map(function (t) { return t.text; }));
+  const taboo = '<div class="wiz-block"><h4>别踩这些坑</h4>' +
+    tabooLines.map(function (t) { return '<div class="line" style="color:#b25d5d">· ' + esc(t) + '</div>'; }).join('') +
+    (normal.length ? normal.map(function (t) { return '<div class="line">· ' + esc(t.text) + '</div>'; }).join('') : '') +
+    '<button class="btn sm" style="margin-top:8px" data-act="giftModal" data-arg="' + (person ? person.id : '') + '">查礼物忌讳</button>' +
+    '</div>';
+
+  const best = scripts.variants && scripts.variants[0];
+  const say = '<div class="wiz-block"><h4>这么说就对了</h4>' +
+    (best ? '<div class="wiz-quote">' + esc(best.text) + '</div>' +
+      '<button class="btn sm" style="margin-top:8px" data-act="copyScript" data-arg="0">复制这句</button>' : '') +
+    '<button class="btn sm ghost" style="margin-top:8px" data-act="scriptModal" data-arg="' + scriptScene + '|' + (person ? person.id : '') + '">换三种语气</button>' +
+    '</div>';
+
+  const actions = '<div class="wiz-block" style="border-top:none;padding-top:4px">' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button class="btn primary" style="flex:1;min-width:130px" data-act="giftToEvent">按这个记一笔</button>' +
+      '<button class="btn" style="flex:1;min-width:130px" data-act="wizardRestart">换个场合再问</button>' +
+    '</div>' +
+    '<div class="sub" style="margin-top:10px;font-size:11px;line-height:1.7;opacity:.8">' + esc(advice.note) + '</div>' +
+    '</div>';
+
+  /* giftToEvent 依赖 window.__gift，这里补齐上下文，复用既有逻辑。 */
+  window.__gift = { personId: person ? person.id : '', occasion: scene, tier: 'standard', city: '二线', advice: advice };
+
+  return '<div class="step-hint">第 3 / 3 步 · 结果</div>' +
+    '<div class="wiz-title">' + (person ? esc(person.name) + ' · ' : '') + esc(advice.occasion) + '</div>' +
+    range + why + taboo + say + actions;
+}
+
+function viewHome() {
+  if (!state.persons.length) {
+    return '<div class="sec-t"><h2>首页</h2><span class="sub">' + todayLabel() + '</span></div>' +
+      '<div class="card hero-card">' +
+        '<div class="hero-kicker">EQ-Worker · 人情世故助手</div>' +
+        '<h3 class="hero-title">把人情顾好，不用靠记性</h3>' +
+        '<div class="sub" style="margin-top:8px;line-height:1.8">先添加几位重要的人，或者载入演示数据看看。之后每天打开，这里会告诉你：今天该联系谁、该还谁的人情、该准备多少礼。</div>' +
+        '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
+          '<button class="btn primary" data-act="personForm">添加第一份人脉</button>' +
+          '<button class="btn" data-act="demo">载入演示数据</button>' +
+          '<button class="btn" data-act="wizard">跟着引导走一遍</button>' +
+        '</div>' +
+      '</div>' +
+      wizardTeaser();
+  }
+  const actions = buildActions(3);
+  const heroLine = actions.length
+    ? '今天有 ' + actions.length + ' 件事值得上心。先处理「' + actions[0].title + '」。'
+    : '今天没有紧急的人情事。可以记一笔最近的走动，或给久未联系的人发句问候。';
+  return '<div class="sec-t"><h2>首页</h2><span class="sub">' + todayLabel() + '</span></div>' +
+    '<div class="card hero-card home-hero">' +
+      '<div class="hero-kicker">今日人情简报</div>' +
+      '<h3 class="hero-title">' + (actions.length ? '把该走动的关系，今天走一步' : '今天可以慢一点') + '</h3>' +
+      '<div class="sub" style="margin-top:8px;line-height:1.8">' + esc(heroLine) + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
+        '<button class="btn primary" style="flex:1;min-width:140px" data-act="homePage" data-arg="actions">' + (actions.length ? '开始处理 →' : '看看今天') + '</button>' +
+        '<button class="btn" style="flex:1;min-width:140px" data-act="wizard">我不知道做什么</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="entry-grid">' + homeEntries().map(entryCardHtml).join('') + '</div>' +
+    wizardTeaser();
+}
+
+/* 二级页外壳：统一「← 返回首页」+ 标题 */
+function subPage(title, sub, body) {
+  return '<div class="subpage">' +
+    '<button class="backlink" data-act="homeBack">‹ 返回首页</button>' +
+    '<div class="sec-t"><h2>' + esc(title) + '</h2><span class="sub">' + esc(sub) + '</span></div>' +
+    body +
+  '</div>';
+}
+
+/* 二级页：今日行动（完整清单） */
+function viewActionsPage() {
+  const actions = buildActions(30);
+  const body = actions.length
+    ? '<div class="card"><div class="actlist">' + actions.map(actionCard).join('') + '</div></div>'
+    : '<div class="card"><div class="sub">今天没有需要紧急处理的事。保持节奏就好。</div>' +
+      '<button class="btn sm" style="margin-top:10px" data-act="go" data-arg="record">记一笔最近的走动</button></div>';
+  return subPage('今日行动', actions.length + ' 件', body);
+}
+
+/* 二级页：人情账本（原 ledgerModal 内容改为页面） */
+function viewLedgerPage() {
+  return subPage('人情账本', '送出 / 收到 / 谁欠谁', ledgerBody());
+}
+
+/* 二级页：关系体检（原 healthCheck 弹窗改为页面） */
+function viewHealthPage() {
+  const rows = healthRanking();
+  if (!rows.length) {
+    return subPage('关系体检', '还没有数据', '<div class="card"><div class="sub">先添加人脉并记录往来，体检才有数据。</div>' +
+      '<button class="btn primary" style="margin-top:10px" data-act="personForm">添加人脉</button></div>');
+  }
+  const list = rows.map(function (x) {
+    const p = x.p, h = x.h;
+    return '<div class="healthrow" data-act="openPerson" data-arg="' + p.id + '">' +
+      '<div class="avatar" style="width:36px;height:36px;font-size:13px;flex:none">' + esc(initials(p.name)) + '</div>' +
+      '<div class="healthmain">' +
+        '<div class="healthhead"><b>' + esc(p.name) + '</b><span class="chip ' + h.cls + '">' + h.level + '</span>' +
+          '<span class="healthnum">' + h.score + '<span>/100</span></span></div>' +
+        '<div class="track" style="margin-top:5px"><div class="fill" style="width:' + h.score + '%;background:linear-gradient(90deg,var(--teal2),var(--teal))"></div></div>' +
+        '<div class="sub" style="margin-top:4px;font-size:11px">' + esc(h.tips[0]) + '</div>' +
+      '</div></div>';
+  }).join('');
+  return subPage('关系体检', '按健康度从低到高，共 ' + rows.length + ' 人', '<div class="card"><div class="healthlist">' + list + '</div></div>');
+}
+
+/* 二级页：玩法（修炼 + 成就 + 年度 + 雷达 + 网络） */
+function viewPlayPage() {
+  const w = getWisdom(), lv = getLevel(w);
+  const today = todayScenario();
+  const doneToday = state.progress[today.id] && state.streak.last === todayStr();
+  const streak = state.streak.n || 0;
+  const ach = achievementsList();
+  const achDone = ach.filter(function (a) { return a.done; }).length;
+  const nextLine = lv.nxt
+    ? '<div class="meter" style="margin-top:8px"><span style="width:' + lv.pct + '%"></span></div><div class="sub" style="font-size:11px">再得 ' + (lv.nxt.min - w) + ' 点到「' + esc(lv.nxt.name) + '」</div>'
+    : '';
+  return '<div class="sec-t"><h2>玩法</h2><span class="sub">练、看、复盘</span></div>' +
+    '<div class="card level-banner">' +
+      '<div class="level-badge">' + esc(lv.cur.name) + '<span class="lv">' + w + ' 智慧值</span></div>' +
+      '<div class="level-body">' +
+        '<div class="level-desc">' + esc(lv.cur.desc) + '</div>' +
+        '<div class="sub" style="margin-top:6px">连续修炼 <b>' + streak + '</b> 天' + (doneToday ? ' · 今天已练' : ' · 今天还没练') + '</div>' +
+        nextLine +
+      '</div>' +
+    '</div>' +
+    '<div class="card today-scenario">' +
+      '<div class="card-head"><h3>今日情景 · ' + esc(today.tag) + '</h3><span class="chip">' + esc(today.diff) + '</span></div>' +
+      '<div class="sub" style="margin-top:6px">' + esc(today.title) + '</div>' +
+      '<button class="btn primary block" style="margin-top:12px" data-act="scenario" data-arg="' + today.id + '">' + (doneToday ? '再练一次' : '开始这一题') + '</button>' +
+    '</div>' +
+    '<div class="card">' +
+      '<h3>成就 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--sub)">' + achDone + ' / ' + ach.length + '</span></h3>' +
+      achievementsHtml() +
+    '</div>' +
+    '<div class="card">' +
+      '<h3>年度回顾</h3>' +
+      '<div class="sub" style="margin-top:6px">12 个月节奏、最常走动的人、人情债复盘。</div>' +
+      '<button class="btn primary block" style="margin-top:10px" data-act="annualReport">打开年度报告</button>' +
+    '</div>' +
+    '<div class="card">' +
+      '<h3>人脉雷达</h3>' +
+      '<div class="radar-stage" style="padding:0;margin-top:8px"><div id="homeChart" class="chart"></div></div>' +
+      '<div class="sub" style="margin-top:6px">点雷达任一维度可以看解读与提升建议。</div>' +
+    '</div>' +
+    '<div class="card">' +
+      '<h3>关系网络</h3>' +
+      '<div class="network-box"><canvas id="network-canvas"></canvas></div>' +
+      '<div class="sub" style="margin-top:6px">点任意节点打开该人脉详情。</div>' +
+    '</div>';
+}
+
 function viewAssistant() {
   const actions = buildActions(6);
   const lt = ledgerTotals();
@@ -3244,153 +3723,88 @@ function achievementsHtml() {
         <div class="sub" style="font-size:11px">${esc(x.d)}</div>
       </div>
       <div style="font-size:11px;color:${x.done ? 'var(--teal)' : 'var(--sub)'};font-weight:600;white-space:nowrap">${x.done ? '已达成' : x.cur + '/' + x.need}</div>
-    </div>`).join('');
-  return `<div class="card">
-    <h3>成就徽章 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--sub)">${got} / ${list.length} 已达成</span></h3>
+    </div>
+    <div class="track" style="margin:0 10px 9px"><div class="fill" style="width:${x.need ? Math.min(100, Math.round(x.cur / x.need * 100)) : 0}%;background:${x.done ? 'linear-gradient(90deg,var(--teal2),var(--teal))' : 'rgba(185,164,128,.45)'}"></div></div>`).join('');
+  return `<div>
     <div class="sub" style="margin:8px 0 12px">用真实往来解锁徽章：记录、走动、修炼、还清人情，都会留下痕迹。</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px">${items}</div>
   </div>`;
 }
 
+/* ---------------- 我的：4 个区块 ----------------
+   重排前的「我的」纵向堆了 13 张卡（概览/待办/洞察/Top3/趋势/类型分布/画像/网络/成就/工具/数据/安装/品牌），
+   是全应用最乱的一页。现在按职责收敛：
+     ① 数据概览 + 入口（玩法相关全部移到「玩法」页）
+     ② 待办提醒（用户最常操作）
+     ③ 数据管理（导出/导入/清空）
+     ④ 关于（版本与说明，折叠） */
 function viewMe() {
-  const m = overallMetrics();
-  const w = getWisdom(), lv = getLevel(w);
   const pending = state.reminders.filter(r => r.status === 'pending').length;
-  const ins = monthInsights();
+  const w = getWisdom();
   const installCardHtml = installCard();
   const stats = [
-    { n: state.persons.length, l: '人脉' }, { n: state.events.length, l: '往来记录' },
-    { n: pending, l: '待办' }, { n: w, l: '智慧值' }
-  ].map(s => `<div class="stat"><div class="n">${s.n}</div><div class="l">${s.l}</div></div>`).join('');
-  const rems = state.reminders.slice().sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
-  const remRows = rems.map(r => {
-    const rp = state.persons.find(x => x.id === r.personId);
-    return `<div class="alertitem">
-      <div class="ic" style="background:#8aa6c922;color:#8aa6c9"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M8 4v4m8-4v4"/><path d="M8 12l3 3 5-5"/></svg></div>
-      <div class="tx" style="flex:1">${esc(r.content)}<div class="tm">${rp ? `<b style="color:var(--teal)">${esc(rp.name)}</b> · ` : ''}${r.date || '不限'} · ${r.status === 'done' ? '已完成' : '待办'}</div></div>
-      ${r.status === 'pending' ? `<button class="btn sm ghost" data-act="reminderDone" data-arg="${r.id}">完成</button>` : ''}
-      <button class="btn sm ghost danger" data-act="delReminder" data-arg="${r.id}">删</button>
-    </div>`;
+    { n: state.persons.length, l: '人脉' },
+    { n: state.events.length, l: '往来记录' },
+    { n: pending, l: '待办' },
+    { n: w, l: '智慧值' }
+  ].map(s => '<div class="stat"><div class="n">' + s.n + '</div><div class="l">' + s.l + '</div></div>').join('');
+
+  const rems = state.reminders.slice().sort(function (a, b) {
+    return (a.date || '9999').localeCompare(b.date || '9999');
+  });
+  const remRows = rems.map(function (r) {
+    const rp = state.persons.find(function (x) { return x.id === r.personId; });
+    return '<div class="alertitem">' +
+      '<div class="ic" style="background:#8aa6c922;color:#8aa6c9"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M8 4v4m8-4v4"/><path d="M8 12l3 3 5-5"/></svg></div>' +
+      '<div class="tx" style="flex:1">' + esc(r.content) +
+        '<div class="tm">' + (rp ? '<b style="color:var(--teal)">' + esc(rp.name) + '</b> · ' : '') +
+        esc(r.date || '不限') + ' · ' + (r.status === 'done' ? '已完成' : '待办') + '</div></div>' +
+      (r.status === 'pending' ? '<button class="btn sm ghost" data-act="reminderDone" data-arg="' + r.id + '">完成</button>' : '') +
+      '<button class="btn sm ghost danger" data-act="delReminder" data-arg="' + r.id + '">删</button>' +
+    '</div>';
   }).join('');
-  const dims = m ? [
-    ['人脉规模', m.scale], ['人情热度', Math.round(m.heatAvg)], ['往来频率', m.freq],
-    ['人情信用', Math.round(m.credit)], ['处世智慧', m.wisdom]
-  ] : [];
-  /* 最值得经营的人：热度 Top3 */
-  const top3 = state.persons.map(p => ({ p, h: computedFor(p.id) }))
-    .sort((a, b) => b.h.heat - a.h.heat).slice(0, 3);
-  const top3Html = top3.map(x => {
-    const mh = x.h;
-    const last = mh.lastDays === null ? '尚无往来'
-      : timeAgo(state.events.filter(e => e.personId === x.p.id).reduce((mx, e) => Math.max(mx, e.time), 0));
-    return `<div class="personcard" data-act="openPerson" data-arg="${x.p.id}" style="margin-bottom:8px">
-      <div class="avatar">${esc(initials(x.p.name))}</div>
-      <div class="pc-main">
-        <div class="pc-name">${esc(x.p.name)} <span class="chip teal">${esc(x.p.identity || '朋友')}</span></div>
-        <div class="pc-meta">${(x.p.tags || []).slice(0, 2).map(t => `<span class="chip">${esc(t)}</span>`).join('')}<span style="font-size:12px;color:var(--dim)">${last}</span></div>
-        <div class="heatbar"><span style="font-size:11px;color:var(--dim)">热度</span>
-          <div class="track"><div class="fill" style="width:${mh.heat}%"></div></div>
-          <span class="val">${Math.round(mh.heat)}</span></div>
-      </div>
-    </div>`;
-  }).join('');
-  /* 往来类型分布（近 12 个月） */
-  const nowT = new Date();
-  const yStartT = `${nowT.getFullYear() - 1}-${String(nowT.getMonth() + 1).padStart(2, '0')}-01`;
-  const tCnt = Object.create(null);
-  for (const e of state.events) if (fmtDate(e.time) >= yStartT) tCnt[e.type] = (tCnt[e.type] || 0) + 1;
-  const tTotal = Object.values(tCnt).reduce((s, v) => s + v, 0);
-  return `
-    <div class="sec-t"><h2>我的</h2></div>
-    <div class="card"><div class="statgrid">${stats}</div></div>
-    <div class="card">
-      <h3>待办提醒 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--sub)">${pending} 项待办</span></h3>
-      ${remRows || '<div class="sub" style="margin-top:6px">还没有提醒。可以给人脉加个提醒，比如「月底前请老张吃饭还人情」。</div>'}
-      <button class="btn sm" style="margin-top:10px" data-act="reminderModal" data-arg="">＋ 添加提醒</button>
-    </div>
-    <div class="card">
-      <h3>本月洞察（${ins.ym}）</h3>
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <div class="stat" style="flex:1"><div class="n">${ins.count}</div><div class="l">本月往来</div></div>
-        <div class="stat" style="flex:1"><div class="n">${ins.np}</div><div class="l">本月新人脉</div></div>
-      </div>
-      <div class="sub" style="margin-top:12px;line-height:1.8">
-        最常走动：<b style="color:var(--teal)">${ins.top}</b><br>
-        人情债前三：${ins.debts}<br>
-        提醒：本月${ins.count ? '有 ' + ins.count + ' 笔往来，保持节奏' : '还没有往来记录，去「记录」页记一笔吧'}
-      </div>
-    </div>
-    ${top3.length >= 2 ? `<div class="card">
-      <h3>最值得经营的人 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--sub)">热度 Top 3</span></h3>
-      <div class="sub" style="margin-top:4px">热度最高、最该保持走动的人，点卡片看细节。</div>
-      <div style="margin-top:10px">${top3Html}</div>
-    </div>` : ''}
-    <div class="card">
-      <h3>近 6 月往来趋势</h3>
-      <div class="sub" style="margin-top:4px">每月记了多少笔往来，看看自己的经营节奏。</div>
-      <div id="trendChart" class="chart" style="height:170px;margin-top:6px"></div>
-    </div>
-    <div class="card">
-      <h3>往来类型分布</h3>
-      <div class="sub" style="margin-top:4px">近 12 个月，饭局、互助、送礼……哪些往来占了多数。</div>
-      ${tTotal ? `<div id="typeChart" class="chart" style="height:180px;margin-top:6px"></div>`
-        : '<div class="sub" style="margin-top:10px">还没有数据，记录往来后这里会画出你的往来结构。</div>'}
-    </div>
-    <div class="card">
-      <h3>人情画像</h3>
-      ${m ? dims.map(d => `<div class="dimrow" style="margin-top:10px"><span class="nm">${d[0]}</span>
-        <div class="track"><div class="fill" style="width:${d[1]}%;background:linear-gradient(90deg,var(--teal2),var(--teal))"></div></div>
-        <span class="v">${d[1]}</span></div>`).join('')
-        : '<div class="sub" style="margin-top:6px">添加人脉并记录往来后，这里会生成你的画像。</div>'}
-      <div class="sub" style="margin-top:10px">当前段位：<b style="color:var(--teal)">${lv.cur.name}</b></div>
-      <button class="btn sm" style="margin-top:12px" data-act="annualReport">年度人情报告</button>
-    </div>
-    <div id="relation-network" class="card">
-      <h3>关系网络</h3>
-      <div class="sub" style="margin-top:4px">点击节点可查看人脉详情；节点越大热度越高，连线表示两人有共同标签</div>
-      <canvas id="network-canvas" style="width:100%;display:block;margin-top:10px"></canvas>
-    </div>
-    ${achievementsHtml()}
-    <div class="card">
-      <h3>人情工具</h3>
-      <div class="sub" style="margin:6px 0 10px">账本、随礼、话术、日历，都在这里。</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn sm" data-act="ledgerModal">人情账本</button>
-        <button class="btn sm" data-act="healthCheck">关系体检</button>
-        <button class="btn sm" data-act="giftModal" data-arg="">随礼参谋</button>
-        <button class="btn sm" data-act="scriptModal" data-arg="reconnect|">话术参谋</button>
-        <button class="btn sm" data-act="exportICS">导出重要日子 (.ics)</button>
-      </div>
-    </div>
-    <div class="card">
-      <h3>数据管理</h3>
-      <div class="sub" style="margin:8px 0 12px">所有数据只保存在本机浏览器，不上传任何服务器。换设备前记得导出备份，或用剪贴板把数据搬到新设备。</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn" data-act="export">导出备份</button>
-        <button class="btn" data-act="exportCsv">导出人脉+账本(CSV)</button>
-        <button class="btn" data-act="import">导入备份</button>
-        <button class="btn" data-act="copyBackup">复制备份</button>
-        <button class="btn" data-act="pasteImport">粘贴导入</button>
-        <button class="btn danger" data-act="reset">清空数据</button>
-        <input type="file" id="importFile" accept=".json,application/json" style="display:none" data-change="importFile">
-      </div>
-    </div>
-    ${installCardHtml}
-    <div class="card">
-      <div class="brandcard">${LOGO_SVG}
-        <div class="bn">EQ-Worker</div>
-        <div class="bs">${BRAND.slogan}</div>
-        <div class="bv">${BRAND.version} · 本地优先 · 数据只存本机<br>${BRAND.en}</div>
-      </div>
-      <div class="sub" style="text-align:center">
-        以「今日行动 → 人情账本 → 随礼参谋 → 话术参谋 → 关系体检」为主线，
-        帮你把人情顾好、把关系经营成细水长流。<br><br>
-        · 所有建议由本地规则生成，不调用外部 AI、不上传通讯录<br>
-        · 雷达图由开源可视化库 ECharts 绘制，全程无手写 Canvas<br>
-        · 数据存储使用浏览器本地存储，隐私安全<br>
-        · 礼金与话术仅供参考，人情没有唯一解，最终以你的真实关系和当地习惯为准
-      </div>
-    </div>`;
+
+  return '<div class="sec-t"><h2>我的</h2></div>' +
+    '<div class="card"><div class="statgrid">' + stats + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+        '<button class="btn sm" data-act="go" data-arg="play">玩法与成就</button>' +
+        '<button class="btn sm" data-act="annualReport">年度报告</button>' +
+        '<button class="btn sm" data-act="exportICS">导出重要日子</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="card">' +
+      '<h3>待办提醒 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--sub)">' + pending + ' 项待办</span></h3>' +
+      (remRows || '<div class="sub" style="margin-top:6px">还没有提醒。可以给人脉加个提醒，比如「月底前请老张吃饭还人情」。</div>') +
+      '<button class="btn sm" style="margin-top:10px" data-act="reminderModal" data-arg="">＋ 添加提醒</button>' +
+    '</div>' +
+    '<div class="card">' +
+      '<h3>数据管理</h3>' +
+      '<div class="sub" style="margin:8px 0 12px">所有数据只保存在本机浏览器，不上传任何服务器。换设备前记得导出备份，或用剪贴板把数据搬到新设备。</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button class="btn" data-act="export">导出备份</button>' +
+        '<button class="btn" data-act="exportCsv">导出人脉+账本(CSV)</button>' +
+        '<button class="btn" data-act="import">导入备份</button>' +
+        '<button class="btn" data-act="copyBackup">复制备份</button>' +
+        '<button class="btn" data-act="pasteImport">粘贴导入</button>' +
+        '<button class="btn danger" data-act="reset">清空数据</button>' +
+        '<input type="file" id="importFile" accept=".json,application/json" style="display:none" data-change="importFile">' +
+      '</div>' +
+    '</div>' +
+    installCardHtml +
+    '<div class="card">' +
+      '<div class="brandcard">' + LOGO_SVG +
+        '<div class="bn">EQ-Worker</div>' +
+        '<div class="bs">' + BRAND.slogan + '</div>' +
+        '<div class="bv">' + BRAND.version + ' · 数据只存本机<br>' + BRAND.en + '</div>' +
+      '</div>' +
+      '<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">关于与使用边界</summary>' +
+        '<div class="sub" style="text-align:left;margin-top:8px;line-height:1.8">' +
+          '· 所有建议由本地规则生成，不调用外部 AI、不上传通讯录<br>' +
+          '· 数据存储使用浏览器本地存储<br>' +
+          '· 礼金与话术仅供参考，人情没有唯一解，最终以你的真实关系和当地习惯为准' +
+        '</div>' +
+      '</details>' +
+    '</div>';
 }
 
 /* ---------------- 8. 弹层 ---------------- */
@@ -3744,10 +4158,34 @@ function onClick(e) {
   const act = el.dataset.act, arg = el.dataset.arg;
   switch (act) {
     case 'go': {
+      /* 弹层内点 go 以前只切 tab、不关弹层，目标页被遮罩挡在后面。
+         先关弹层再切页，用户才真的看得到结果。 */
+      if ($('#modal-root') && $('#modal-root').innerHTML.trim()) closeModal();
       state.tab = arg; render();
       try { localStorage.setItem('eqworker_tab', arg); } catch (e) {}
       break;
     }
+
+    case 'homePage': {
+      /* 首页卡片进入二级页；state.homeFrom 记住来处，返回时回到首页。 */
+      state.tab = arg === 'actions' ? 'actions' : arg === 'ledger' ? 'ledgerPage' : 'healthPage';
+      if ($('#modal-root') && $('#modal-root').innerHTML.trim()) closeModal();
+      render();
+      try { localStorage.setItem('eqworker_tab', 'home'); } catch (e) {}
+      break;
+    }
+
+    case 'homeBack': {
+      state.tab = 'home';
+      render();
+      try { localStorage.setItem('eqworker_tab', 'home'); } catch (e) {}
+      break;
+    }
+
+    case 'wizard': startWizard(); break;
+    case 'wizardScene': wizardPickScene(arg); break;
+    case 'wizardPerson': wizardPickPerson(arg); break;
+    case 'wizardRestart': startWizard(); break;
 
     case 'openPerson': openPerson(arg); break;
     case 'ledgerModal': openLedger(); break;
