@@ -39,7 +39,7 @@
 <td width="50%"><img src="docs/screenshots/v3/02-ledger.png" alt="人情账本" /><br /><sub><b>人情账本</b> — 收送分账，净额一眼可见</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/v3/04-script.png" alt="话术参谋" /><br /><sub><b>话术参谋</b> — 20 场景 × 3 语气，可直接复制</sub></td>
+<td><img src="docs/screenshots/v3/04-script.png" alt="话术参谋" /><br /><sub><b>话术参谋</b> — 18 场景 × 3 语气，可直接复制</sub></td>
 <td><img src="docs/screenshots/v3/10-health.png" alt="关系体检" /><br /><sub><b>关系体检</b> — 按健康度排序，先修最该修的</sub></td>
 </tr>
 </table>
