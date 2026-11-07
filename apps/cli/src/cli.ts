@@ -43,7 +43,7 @@ import {
   type CityTier
 } from '../../../packages/core/src/index';
 
-const VERSION = '3.9.0';
+const VERSION = '3.9.1';
 
 type Flags = {
   data?: string;
